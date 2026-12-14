@@ -1,0 +1,11 @@
+{
+  "name": "ovitrampa",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sistema de ovitrampas (Botumirim/MG): PC (Electron) e celular (Capacitor)",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

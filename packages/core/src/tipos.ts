@@ -1,0 +1,108 @@
+/** Modelo de dados compartilhado (PC e celular). Todos os IDs são UUID para o sync da fase 2. */
+export type UUID = string;
+/** Data ISO: "2026-01-15" (dia) ou "2026-01-15T14:30:00-03:00" (data e hora). */
+export type DataISO = string;
+
+export interface Rastreio {
+  criadoEm: DataISO;
+  atualizadoEm: DataISO;
+  /** Aparelho que criou/alterou por último (PC ou celular), para o sync mostrar conflitos. */
+  dispositivoId: string;
+}
+
+export interface Bairro extends Rastreio {
+  id: UUID;
+  nome: string;
+  /** Número no mapa de referência (ex.: Centro = 93). */
+  codigoMapa?: number;
+}
+
+/** Ponto de monitoramento: a armadilha em si (código + área). Nunca é apagada, só desativada. */
+export interface Ovitrampa extends Rastreio {
+  id: UUID;
+  codigo: string;
+  bairroId: UUID;
+  /** A numeração de quarteirão se repete entre bairros: sempre bairro + quarteirão. */
+  quarteirao: string;
+  lat: number;
+  lng: number;
+  /** Posição no PNG (derivada da georreferência; guardada para conferência). */
+  x?: number;
+  y?: number;
+  ativa: boolean;
+}
+
+export type MotivoFimInstalacao = 'troca' | 'desistencia' | 'viagem' | 'perda' | 'outro';
+
+export interface TermoConsentimento {
+  assinado: boolean;
+  data?: DataISO;
+}
+
+/** Instalação: onde e quando a armadilha ficou. Trocar de casa fecha uma e abre outra. */
+export interface Instalacao extends Rastreio {
+  id: UUID;
+  ovitrampaId: UUID;
+  endereco: string;
+  quarteirao: string;
+  pontoNoQuintal?: string;
+  moradorNome: string;
+  moradorTelefone?: string;
+  termo: TermoConsentimento;
+  dataInstalacao: DataISO;
+  /** Preenchido quando a instalação é encerrada. */
+  dataFim?: DataISO;
+  motivoFim?: MotivoFimInstalacao;
+  responsavelAgente?: string;
+  lat?: number;
+  lng?: number;
+}
+
+export type TipoVisita = 'instalacao' | 'coleta';
+export type SituacaoVisita = 'ok' | 'perdida' | 'quebrada' | 'sem_agua';
+
+export interface Visita extends Rastreio {
+  id: UUID;
+  ovitrampaId: UUID;
+  instalacaoId: UUID;
+  tipo: TipoVisita;
+  dataHora: DataISO;
+  agente: string;
+  situacao: SituacaoVisita;
+  codigoPalheta?: string;
+  observacao?: string;
+}
+
+/** Contagem de ovos de uma visita de coleta. */
+export interface Leitura extends Rastreio {
+  id: UUID;
+  visitaId: UUID;
+  ovos: number;
+  dataAnalise: DataISO;
+  analista: string;
+}
+
+export type SituacaoAnalise = 'aguardando_identificacao' | 'identificada' | 'sem_eclosao';
+
+/** Identificação de espécie: etapa separada da contagem (feita pelas larvas, depois da eclosão). */
+export interface AnaliseLab extends Rastreio {
+  id: UUID;
+  leituraId: UUID;
+  situacao: SituacaoAnalise;
+  larvasExaminadas?: number;
+  aegypti?: number;
+  albopictus?: number;
+  outras?: number;
+  dataIdentificacao?: DataISO;
+  analista?: string;
+}
+
+/** Pendência "remover e realocar" criada quando o morador avisa que vai viajar. */
+export interface PendenciaRealocacao extends Rastreio {
+  id: UUID;
+  instalacaoId: UUID;
+  dataAviso: DataISO;
+  dataSaida: DataISO;
+  resolvida: boolean;
+  resolvidaEm?: DataISO;
+}
