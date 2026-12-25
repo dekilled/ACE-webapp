@@ -105,7 +105,7 @@ export interface DistanciaConhecida { a: { x: number; y: number }; b: { x: numbe
 export interface ResultadoConferencia {
   itens: { metrosReais: number; metrosNoMapa: number; erroM: number; erroPct: number }[];
   erroMaxPct: number;
-  /** true quando o erro passa do limite: avisar ANTES de desenhar os raios de 150 m. */
+  /** true quando o erro passa do limite: avisar ANTES de desenhar os raios das áreas. */
   alto: boolean;
 }
 
@@ -120,12 +120,14 @@ export function conferirDistancias(g: Georreferencia, conhecidas: readonly Dista
   return { itens, erroMaxPct, alto: erroMaxPct > limitePct };
 }
 
-export const RAIO_AREA_M = 150;
-export const ESPACAMENTO_M = 300;
+/** Distância mínima entre armadilhas (definida pela equipe: 400 m). */
+export const ESPACAMENTO_M = 400;
+/** Raio da área de cada armadilha: metade do espaçamento, para as áreas vizinhas só se encostarem. */
+export const RAIO_AREA_M = ESPACAMENTO_M / 2;
 
 export interface ConflitoEspacamento { id: string; distanciaM: number }
 
-/** Armadilhas mais perto que o espaçamento mínimo (as áreas de 150 m se sobrepõem). */
+/** Armadilhas mais perto que o espaçamento mínimo (as áreas se sobrepõem). */
 export function verificarEspacamento(
   novo: LatLng,
   existentes: readonly (LatLng & { id: string })[],

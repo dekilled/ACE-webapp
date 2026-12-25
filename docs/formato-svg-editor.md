@@ -199,7 +199,7 @@ async function importarMapa(arquivo) {
 
 ## 6. Ideia para a grade (uma armadilha por célula)
 
-O lado da célula deve seguir o espaçamento combinado com a coordenação. No core ele é `ESPACAMENTO_M` (hoje 300 m, com raio de área `RAIO_AREA_M` de 150 m).
+O lado da célula deve seguir o espaçamento combinado com a coordenação. No core ele é `ESPACAMENTO_M` (400 m, com raio de área `RAIO_AREA_M` de 200 m).
 
 1. **Metros:** converta tudo para metros locais. Com `tipo: "mercator"`, basta multiplicar `x` e `y` por `metrosPorUnidade(lat do centro, geo)`. Em uma cidade pequena o erro é desprezível.
 2. **Grade:** cubra a área dos quarteirões com quadrados do tamanho do espaçamento.

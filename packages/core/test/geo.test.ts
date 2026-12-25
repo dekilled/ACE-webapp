@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ajustarGeorreferencia, conferirDistancias, distanciaM, verificarEspacamento, type PontoControle } from '../src';
+import { ajustarGeorreferencia, conferirDistancias, distanciaM, verificarEspacamento, ESPACAMENTO_M, RAIO_AREA_M, type PontoControle } from '../src';
 
 // Botumirim/MG (aprox.). Mundo "verdadeiro": imagem 2448x1512 com 0,5 m/pixel, rotacionada 20° em relação ao norte.
 const ORIGEM = { lat: -16.8667, lng: -43.0 };
@@ -50,16 +50,20 @@ describe('georreferência', () => {
   });
 });
 
-describe('espaçamento de 300 m', () => {
+describe('espaçamento de 400 m', () => {
   const base = { id: 'a', ...verdade(1000, 700) };
+  it('o padrão é 400 m, com áreas de 200 m de raio', () => {
+    expect(ESPACAMENTO_M).toBe(400);
+    expect(RAIO_AREA_M).toBe(200);
+  });
   it('alerta quando está perto demais', () => {
-    const perto = verdade(1000 + 400, 700); // 200 m
+    const perto = verdade(1000 + 700, 700); // 350 m
     const r = verificarEspacamento(perto, [base]);
     expect(r).toHaveLength(1);
-    expect(r[0]!.distanciaM).toBeGreaterThan(150);
+    expect(r[0]!.distanciaM).toBeGreaterThan(340);
   });
-  it('sem alerta a 300 m ou mais', () => {
-    expect(verificarEspacamento(verdade(1000 + 700, 700), [base])).toHaveLength(0);
+  it('sem alerta a 400 m ou mais', () => {
+    expect(verificarEspacamento(verdade(1000 + 820, 700), [base])).toHaveLength(0);
   });
   it('ordena pelo mais próximo', () => {
     const r = verificarEspacamento(base, [{ id: 'longe', ...verdade(1200, 700) }, { id: 'perto', ...verdade(1050, 700) }]);
