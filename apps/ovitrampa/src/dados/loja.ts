@@ -243,7 +243,7 @@ export interface DadosColeta { ovitrampaId: string; dataHora: string; agente: st
 
 export async function registrarColeta(d: DadosColeta): Promise<Visita> {
   const inst = instalacaoAtual(d.ovitrampaId);
-  if (!inst) throw new Error('Esta armadilha não está instalada em nenhuma casa no momento.');
+  if (!inst) throw new Error('Esta armadilha não está instalada em nenhum imóvel no momento.');
   if (!d.agente.trim()) throw new Error('Informe o agente.');
   if (d.situacao === 'ok' && !d.codigoPalheta.trim()) throw new Error('Informe o código da palheta recolhida.');
   if (d.dataHora.slice(0, 10) < inst.dataInstalacao.slice(0, 10)) throw new Error('A coleta não pode ser antes da instalação.');
@@ -285,7 +285,7 @@ export async function registrarAnalise(leituraId: string, d: DadosAnalise): Prom
   return salvar('analises', { ...(atual ?? { id: novoId(), leituraId }), ...limpo } as AnaliseLab);
 }
 
-/** Troca de casa: encerra a instalação atual e abre outra (o histórico continua). */
+/** Mudança de imóvel: encerra a instalação atual e abre outra (o histórico continua). */
 export async function trocarDeCasa(ovId: string, motivo: MotivoFimInstalacao, nova: Omit<DadosNovaArmadilha, 'codigo' | 'bairro' | 'quarteirao'> & { bairro: string; quarteirao: string }): Promise<void> {
   const atual = instalacaoAtual(ovId);
   const ov = ovitrampa(ovId)!;

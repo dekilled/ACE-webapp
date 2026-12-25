@@ -27,7 +27,7 @@ npm install
 npm run app        # abre em http://localhost:5173
 npm run app:build  # gera apps/ovitrampa/dist
 ```
-Telas: Resumo (IPO, IDO, IMO por ciclo e por bairro), Armadilhas (cadastro, troca de casa, histórico), Coleta, Laboratório, Mapa e Ajustes (ciclo, prazo da palheta, cópia de segurança).
+Telas: Resumo (IPO, IDO, IMO por ciclo e por bairro), Armadilhas (cadastro, mudança de imóvel, histórico), Coleta, Laboratório, Mapa e Ajustes (ciclo, prazo da palheta, cópia de segurança).
 Os dados ficam no aparelho (IndexedDB) até a troca por SQLite no Electron; a cópia de segurança junta registros sem apagar nada.
 
 ## Testes

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Formulário de instalação: armadilha nova, ou troca de casa de uma armadilha existente. */
+/** Formulário de instalação: armadilha nova, ou mudança de imóvel de uma armadilha existente. */
 import { computed, reactive, ref } from 'vue';
 import type { MotivoFimInstalacao } from '@ovitrampa/core';
 import {
@@ -54,11 +54,11 @@ async function salvar() {
 
 <template>
   <form class="cartao form" @submit.prevent="salvar">
-    <h2>{{ trocaDe ? `Trocar ${ov?.codigo} de casa` : 'Nova armadilha' }}</h2>
+    <h2>{{ trocaDe ? `Mudar ${ov?.codigo} de imóvel` : 'Nova armadilha' }}</h2>
     <p v-if="trocaDe" class="dica">A instalação atual ({{ nomeBairro(ov!.bairroId) }}, quarteirão {{ ov?.quarteirao }}) será encerrada e fica no histórico.</p>
 
     <label v-if="!trocaDe">Código da armadilha<input v-model="d.codigo" required autocomplete="off"></label>
-    <label v-else>Por que está saindo da casa atual?
+    <label v-else>Por que está saindo do imóvel atual?
       <select v-model="motivo">
         <option value="troca">Troca de lugar</option><option value="desistencia">O morador desistiu</option>
         <option value="viagem">O morador vai viajar</option><option value="perda">Perdida</option><option value="outro">Outro motivo</option>
@@ -67,7 +67,7 @@ async function salvar() {
 
     <fieldset>
       <legend>1. Onde fica</legend>
-      <p class="dica">{{ loja.mapa ? 'Toque no mapa, no lugar da casa. O bairro e o quarteirão aparecem sozinhos.' : 'Sem mapa importado: digite ou cole a coordenada do Google Maps.' }}</p>
+      <p class="dica">{{ loja.mapa ? 'Toque no mapa, no quintal do imóvel onde a armadilha vai ficar. O bairro e o quarteirão aparecem sozinhos.' : 'Sem mapa importado: digite ou cole a coordenada do Google Maps.' }}</p>
       <MapaSvg v-if="loja.mapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
       <div class="linha">
         <label>Latitude<input v-model="latTxt" inputmode="decimal" placeholder="-16.86" @change="digitarCoordenada" @paste="colarCoordenada"></label>
@@ -84,7 +84,7 @@ async function salvar() {
       </div>
       <datalist id="lista-bairros"><option v-for="b in bairrosConhecidos" :key="b" :value="b" /></datalist>
       <label>Endereço<input v-model="d.endereco" placeholder="Rua, número" autocomplete="off"></label>
-      <label>Onde fica no quintal (opcional)<input v-model="d.pontoNoQuintal" placeholder="Ex.: fundos, perto do tanque" autocomplete="off"></label>
+      <label>Lugar no quintal (ajuda a achar na coleta)<input v-model="d.pontoNoQuintal" placeholder="Ex.: fundos, na sombra, perto do tanque" autocomplete="off"></label>
     </fieldset>
 
     <fieldset>
@@ -107,7 +107,7 @@ async function salvar() {
     <ul v-if="erros.length" class="erros" role="alert"><li v-for="e in erros" :key="e">{{ e }}</li></ul>
     <div class="acoes">
       <button type="button" class="secundario" @click="emit('cancelar')">Cancelar</button>
-      <button type="submit" class="principal" :disabled="salvando">{{ salvando ? 'Salvando…' : trocaDe ? 'Salvar troca de casa' : 'Salvar armadilha' }}</button>
+      <button type="submit" class="principal" :disabled="salvando">{{ salvando ? 'Salvando…' : trocaDe ? 'Salvar mudança de imóvel' : 'Salvar armadilha' }}</button>
     </div>
   </form>
 </template>

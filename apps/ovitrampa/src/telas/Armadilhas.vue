@@ -61,7 +61,7 @@ async function desativar() {
           <template v-if="instAtual">
             <dt>Endereço</dt><dd>{{ instAtual.endereco }}</dd>
             <dt>Morador</dt><dd>{{ instAtual.moradorNome }}<span v-if="instAtual.moradorTelefone"> · {{ instAtual.moradorTelefone }}</span></dd>
-            <dt>No quintal</dt><dd>{{ instAtual.pontoNoQuintal || '—' }}</dd>
+            <dt>Lugar no quintal</dt><dd>{{ instAtual.pontoNoQuintal || '—' }}</dd>
             <dt>Instalada em</dt><dd>{{ dataBR(instAtual.dataInstalacao) }}</dd>
             <dt>Palheta vence</dt><dd>{{ dataBR(vencimentoDaPalheta(atual.id)) }}</dd>
           </template>
@@ -69,7 +69,7 @@ async function desativar() {
         </dl>
         <div v-if="atual.ativa" class="acoes">
           <button class="principal" @click="emit('coletar', atual.id)">📋 Registrar coleta</button>
-          <button class="secundario" @click="modo = 'troca'">🏠 Trocar de casa</button>
+          <button class="secundario" @click="modo = 'troca'">🏠 Mudar de imóvel</button>
           <button class="secundario perigo" @click="desativando = !desativando">Desativar</button>
         </div>
         <div v-if="desativando" class="alerta">
@@ -98,7 +98,7 @@ async function desativar() {
             <span v-if="v.observacao" class="dica"> · {{ v.observacao }}</span>
           </li>
         </ul>
-        <h3>Casas onde já ficou</h3>
+        <h3>Imóveis onde já ficou</h3>
         <ul class="historico">
           <li v-for="i in instalacoes" :key="i.id">{{ dataBR(i.dataInstalacao) }} até {{ i.dataFim ? dataBR(i.dataFim) : 'hoje' }} · {{ i.endereco }} ({{ i.moradorNome }})
             <span v-if="i.motivoFim" class="dica"> · saiu por {{ MOTIVO[i.motivoFim] }}</span></li>

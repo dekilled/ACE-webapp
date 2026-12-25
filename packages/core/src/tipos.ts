@@ -39,7 +39,7 @@ export interface TermoConsentimento {
   data?: DataISO;
 }
 
-/** Instalação: onde e quando a armadilha ficou. Trocar de casa fecha uma e abre outra. */
+/** Instalação: onde e quando a armadilha ficou. Mudar de imóvel fecha uma e abre outra. A armadilha fica no quintal (peridomicílio), nunca dentro da casa. */
 export interface Instalacao extends Rastreio {
   id: UUID;
   ovitrampaId: UUID;

@@ -10,7 +10,7 @@ export function validarInstalacao(i: Pick<Instalacao, 'endereco' | 'moradorNome'
   return erros;
 }
 
-/** Fecha a instalação atual (troca de casa, desistência etc.); o histórico continua. */
+/** Fecha a instalação atual (mudança de imóvel, desistência etc.); o histórico continua. */
 export function encerrarInstalacao<T extends Instalacao>(i: T, data: DataISO, motivo: NonNullable<Instalacao['motivoFim']>): T {
   if (i.dataFim) throw new Error('Instalação já encerrada');
   if (data.slice(0, 10) < i.dataInstalacao.slice(0, 10)) throw new Error('Data de fim anterior à instalação');
