@@ -11,6 +11,7 @@
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "app": "npm run dev -w @ovitrampa/app",
-    "app:build": "npm run build -w @ovitrampa/app"
+    "app:build": "npm run build -w @ovitrampa/app",
+    "editor": "vite apps/editor-mapas --port 5174 --open"
   }
 }

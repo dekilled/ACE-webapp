@@ -6,7 +6,7 @@ Prioridade absoluta: **não perder dados**.
 - **PC (fase 1):** Electron + Vue 3 + SQLite (Windows 10)
 - **Celular (fase 2):** Capacitor + Vue 3 + SQLite (Android 10+), 100% offline
 - **Código compartilhado:** `packages/core` (modelo, índices, georreferência, ciclos, validações, importação do mapa)
-- **Editor de mapas:** `apps/editor-mapas/index.html` (abre direto no navegador). Desenha ruas, quarteirões e bairros sobre o satélite e exporta o SVG que o app importa com `importarMapaSvg()`. Formato em `docs/formato-svg-editor.md`.
+- **Editor de mapas:** `apps/editor-mapas/index.html`. Abra com `npm run editor` (http://localhost:5174) ou dando dois cliques no arquivo. Desenha ruas, quarteirões e bairros sobre o satélite e exporta o SVG que o app importa com `importarMapaSvg()`. Formato em `docs/formato-svg-editor.md`.
 
 ## Etapas
 1. [x] Modelo de dados, índices e testes unitários (`packages/core`)
