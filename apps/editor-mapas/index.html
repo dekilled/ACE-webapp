@@ -44,7 +44,22 @@ main{display:grid;grid-template-columns:74px minmax(0,1fr) 290px;min-height:0}
 #zoombar{position:absolute;right:12px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:2}
 #zoombar button{width:48px;height:48px;padding:0;font-size:20px;background:rgba(34,39,49,.92)}
 body.pen #actbar button{min-height:56px;font-size:17px}
-#hint{position:absolute;left:12px;top:12px;background:rgba(20,23,29,.88);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;max-width:min(520px,80%);pointer-events:none}
+#hint{position:absolute;left:12px;top:12px;background:rgba(20,23,29,.88);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px;font-size:13px;max-width:min(520px,80%);pointer-events:none;display:flex;gap:8px;align-items:flex-start}
+#hint[hidden],body.semdicas #hint{display:none}
+#hintX{pointer-events:auto;flex:none;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:13px;line-height:1;background:transparent;border-color:transparent;color:var(--mute)}
+#hintX:hover{color:var(--ink);border-color:var(--line)}
+body.semdicas .tip{display:none}
+#tipBubble{position:fixed;z-index:30;max-width:min(280px,calc(100vw - 16px));background:#0b0d12;color:var(--ink);border:1px solid var(--acc);border-radius:10px;padding:8px 12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;opacity:0;transition:opacity .12s}
+#tipBubble.show{opacity:1}
+button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin:10px 0 0}
+.ib{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;min-height:52px;font-size:17px;line-height:1}
+.ib span{font-size:11px;color:var(--mute);line-height:1.1;text-align:center}
+.ib.danger{color:var(--danger)}.ib.danger span{color:var(--danger)}
+.ib.on span{color:#fff}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 12px}
+.seg button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;min-height:50px;font-size:11px}
+.seg svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #side{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px}
 #side h2{font-size:15px;margin:0 0 8px}
 .layer{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--panel2);margin-bottom:4px;cursor:pointer;font-size:14px}
@@ -53,9 +68,9 @@ body.pen #actbar button{min-height:56px;font-size:17px}
 .row label{font-size:13px;color:var(--mute)}
 .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mute{color:var(--mute);font-size:13px}
-#types{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-bottom:12px}
-#types button{display:grid;justify-items:center;gap:4px;padding:6px 4px;font-size:13px;min-height:58px}
-#types svg{width:60px;height:20px;display:block}
+#types{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
+#types button{display:grid;justify-items:center;gap:3px;padding:6px 2px;font-size:11px;min-height:48px}
+#types svg{width:40px;height:14px;display:block}
 .sws{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 .sw{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--line)}
 .sw.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
@@ -67,7 +82,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0}
 #list span{color:var(--mute);font-size:12px}
 footer{display:flex;gap:18px;padding:6px 14px;background:var(--bg);border-top:1px solid var(--line);font-size:13px;color:var(--mute);flex-wrap:wrap}
 footer b{color:var(--ink);font-weight:500}
-#toast{position:fixed;left:50%;top:120px;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:120px;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:25}
 #toast.show{opacity:1}
 .danger{color:var(--danger)}
 #menu{display:none;position:fixed;top:58px;left:10px;z-index:8;flex-direction:column;align-items:stretch;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);width:min(380px,calc(100vw - 20px));max-height:calc(100vh - 70px);overflow:auto}
@@ -128,7 +143,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #hint.gone{opacity:0}
   #side{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:62vh;z-index:7;display:none;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);padding-top:8px}
   body.panel #side{display:flex}
-  #sideClose{align-self:center;min-height:36px;padding:4px 18px;border-radius:20px;font-size:14px}
+  #sideClose{align-self:center;min-height:30px;padding:2px 16px;border-radius:20px;font-size:13px;color:var(--mute)}
   #actbar{bottom:10px}
 }
 @media(max-width:700px){
@@ -180,8 +195,11 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
       <button id="bGeoJ">🗺️ GeoJSON<small>Para programas de mapa (QGIS)</small></button>
     </div>
     <label class="row2 mute" id="frameOpt" title="Os cantos do arquivo exportado ficam iguais aos cantos da foto de fundo"><input type="checkbox" id="exFrame" style="width:20px;height:20px;accent-color:var(--acc)">Recortar no tamanho da foto de fundo</label>
-    <p class="mh">Caneta</p>
-    <button id="bPen" title="S Pen desenha, dedo só navega (P)">✍️ Modo S Pen (o dedo só arrasta)</button>
+    <p class="mh">Preferências</p>
+    <div class="grp">
+      <button id="bTips" title="Mostrar ou esconder as dicas na tela">💡 Dicas: ligadas</button>
+      <button id="bPen" title="S Pen desenha, dedo só navega (P)">✍️ Modo S Pen</button>
+    </div>
   </div>
   <div class="sep"></div>
   <div class="grp">
@@ -218,7 +236,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
         <g id="gEdit"></g>
       </g>
     </svg>
-    <div id="hint"></div>
+    <div id="hint"><span id="hintTx"></span><button id="hintX" title="Dispensar esta dica" aria-label="Dispensar esta dica">✕</button></div>
     <div id="saveChip">✓ Salvo</div>
     <div id="liveMsg" hidden><b>🛰️ A foto de satélite não carregou</b><span>Pode ser:<br>• o celular ou computador está sem internet;<br>• o app foi aberto dentro do Claude (abra o arquivo baixado no navegador);<br>• a internet do serviço bloqueia o site das imagens.</span><button id="liveRetry">Tentar de novo</button></div>
     <div id="attr" style="display:none"></div>
@@ -227,7 +245,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
     <div id="zoombar"><button id="zIn" title="Aproximar (+)">+</button><button id="zOut" title="Afastar (−)">−</button><button id="zFit" title="Enquadrar tudo (0)" style="font-size:14px">⤢</button></div>
   </div>
   <aside id="side">
-    <button id="sideClose" class="mob">Fechar painel</button>
+    <button id="sideClose" class="mob">Fechar ✕</button>
     <section id="secLayers">
       <h2>O que aparece no mapa</h2>
       <div id="layers"></div>
@@ -254,6 +272,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   <span id="fSave">Salvo localmente</span>
 </footer>
 <div id="toast"></div>
+<div id="tipBubble" role="tooltip"></div>
 <div id="welcome" class="ovl" hidden><div class="card">
   <h2>Olá! 👋</h2>
   <p>Aqui você desenha o mapa da sua cidade: ruas, quarteirões e bairros, com a localização exata de cada ponto.</p>
@@ -668,7 +687,9 @@ function renderEdit(){
    Para cada ponta de via num nó decide: r = raio da ponta arredondada (0 = corte reto no eixo)
    e taper = afunilamento até a largura da outra via.
    Modos por nó: auto | taper (afunilar) | round (esquina arredondada) | t (em T, reto) */
-const JOINS={auto:'Automático',taper:'Afunilar',round:'Esquina arredondada',t:'Em T (reto)'};
+const JOINS={auto:'Auto',taper:'Afunilar',round:'Esquina',t:'Em T'};
+const JOIN_TIP={auto:'Automático: o app escolhe a melhor ligação',taper:'Afunilar: a rua mais larga vai estreitando até a outra',round:'Esquina arredondada',t:'Em T: uma rua termina reta na outra'};
+const JOIN_IC={auto:'<svg viewBox="0 0 24 24"><path d="M5 19l7-14 7 14M8 13h8"/></svg>',taper:'<svg viewBox="0 0 24 24"><path d="M3 7h8l10 3v4l-10 3H3z"/></svg>',round:'<svg viewBox="0 0 24 24"><path d="M5 21V11a6 6 0 0 1 6-6h10"/></svg>',t:'<svg viewBox="0 0 24 24"><path d="M3 5h18M12 5v16"/></svg>'};
 function endDir(s,n){
   const segs=sCurve(s);if(!segs.length)return{x:1,y:0};
   const first=s.nodes[0]===n,q=first?bez(segs[0],.2):bez(segs[segs.length-1],.8),p=P(n);
@@ -727,6 +748,9 @@ function isEnd(id){return S.streets.some(s=>s.nodes[0]===id||s.nodes[s.nodes.len
 
 /* ---------- ferramentas ---------- */
 let hintT=null;
+let hiddenTips=[];try{hiddenTips=JSON.parse(localStorage.getItem('editor-cartografico-dicas-ocultas')||'[]');}catch{}
+function setTips(on){document.body.classList.toggle('semdicas',!on);const b=document.getElementById('bTips');if(b)b.textContent='💡 Dicas: '+(on?'ligadas':'desligadas');
+  try{localStorage.setItem('editor-cartografico-dicas',on?'':'off');}catch{}}
 const TOOLS=[
  {id:'select',k:'V',name:'Selecionar / mover',ic:'<path d="M5 3l14 8-6 1.5L10 19z"/>',lb:'Editar',hd:'Toque numa rua, quarteirão ou bairro para mudar nome, número ou cor. Arraste as bolinhas para ajustar.',hint:'Toque numa rua, quarteirão ou bairro para mudar o nome, o número ou a cor (em Opções). Arraste as bolinhas para ajustar. Arraste o fundo para mover o mapa.'},
  {id:'street',k:'R',name:'Traçado de ruas',ic:'<path d="M3 18l6-9 6 5 6-9"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="14" r="1.5"/>',lb:'Rua',hd:'Desenha as ruas, ponto por ponto.',hint:'Toque ponto por ponto ao longo da rua. Ao terminar, toque em Concluir. Errou um ponto? Toque em Desfazer ponto.'},
@@ -738,12 +762,12 @@ const TOOLS=[
  {id:'pan',k:'H',name:'Mover vista',ic:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',lb:'Arrastar',hd:'Só move o mapa, sem mexer em nada.',hint:'Arraste para mover o mapa. Dois dedos (ou a rodinha do mouse) aproximam e afastam.'},
  {id:'erase',k:'E',name:'Apagar',ic:'<path d="M6 6l12 12M18 6L6 18"/>',lb:'Apagar',hd:'Apaga o que você tocar.',hint:'Toque no que quer apagar. Apagou errado? Toque em Desfazer no aviso que aparece.'},
 ];
-$('#tools').innerHTML=TOOLS.map(t=>`<button data-t="${t.id}" title="${t.name} (${t.k})"><svg viewBox="0 0 24 24">${t.ic}</svg><span class="tl">${t.lb}</span><kbd>${t.k}</kbd></button>`).join('');
+$('#tools').innerHTML=TOOLS.map(t=>`<button data-t="${t.id}" title="${t.name} (${t.k})" data-tip="${t.lb}: ${t.hd}"><svg viewBox="0 0 24 24">${t.ic}</svg><span class="tl">${t.lb}</span><kbd>${t.k}</kbd></button>`).join('');
 function touchUI(){return matchMedia('(pointer:coarse)').matches;}
 const forMouse=x=>touchUI()?x:x.replace(/\bToque\b/g,'Clique').replace(/\btoque\b/g,'clique').replace(/Dois dedos \(ou a rodinha do mouse\)/,'A rodinha do mouse');
 function setTool(t){if(draw.length&&t!==tool)finishDraw();tool=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const T=TOOLS.find(o=>o.id===t);$('#fTool').textContent=T.name;clearTimeout(hintT);$('#hint').classList.remove('gone');if(matchMedia('(max-width:700px),(max-height:520px)').matches)hintT=setTimeout(()=>$('#hint').classList.add('gone'),4000);
-  $('#hint').textContent=forMouse(t==='geo'&&isLive()?'Toque em qualquer lugar para ver a coordenada (latitude e longitude).':T.hint)+(penMode&&['street','hood','water','block'].includes(t)?' Modo S Pen: encoste a caneta, ajuste com a lupa e levante para marcar. Dedo arrasta; dois dedos dão zoom.':'');svg.style.cursor=t==='pan'?'grab':t==='select'?'default':'crosshair';renderEdit();renderProps();}
+  const dica=forMouse(t==='geo'&&isLive()?'Toque em qualquer lugar para ver a coordenada (latitude e longitude).':T.hint)+(penMode&&['street','hood','water','block'].includes(t)?' Modo S Pen: encoste a caneta, ajuste com a lupa e levante para marcar. Dedo arrasta; dois dedos dão zoom.':'');$('#hintTx').textContent=dica;$('#hint').hidden=hiddenTips.includes(t);svg.style.cursor=t==='pan'?'grab':t==='select'?'default':'crosshair';renderEdit();renderProps();}
 $('#tools').onclick=e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t);};
 
 function finishDraw(){
@@ -925,7 +949,7 @@ function typeChips(cur){
     if(t==='ponte')return `<svg viewBox="0 0 ${W} 20"><path d="M12 ${y}H48" stroke="#3b3f47" stroke-width="18"/><path d="M12 ${y}H48" stroke="#e4dfd3" stroke-width="14"/><path d="M2 ${y}H58" stroke="#23262d" stroke-width="10"/><path d="M2 ${y}H58" stroke="#fff" stroke-width="7"/><path d="M12 1L7 -4M12 19L7 24M48 1L53 -4M48 19L53 24" stroke="#3b3f47" stroke-width="2" transform="translate(0 0)"/></svg>`;
     const w=Math.min(14,o.w);return `<svg viewBox="0 0 ${W} 20"><path d="M6 ${y}H54" stroke="#23262d" stroke-width="${w+3}" stroke-linecap="round"/><path d="M6 ${y}H54" stroke="${o.color}" stroke-width="${w}" stroke-linecap="round"/>`+
       (t==='canteiro'?`<path d="M12 ${y}H48" stroke="${MED}" stroke-width="4" stroke-linecap="round"/>`:'')+(t==='travessa'?`<path d="M6 ${y}H54" stroke="#b9b2a3" stroke-width="1" stroke-dasharray="3 3"/>`:'')+'</svg>';};
-  return `<div id="types">${Object.keys(TYPES).map(t=>`<button data-ty="${t}" class="${cur===t?'on':''}" title="${TYPES[t].n}">${pv(t)}${TYPES[t].n}</button>`).join('')}</div>`;
+  return `<div id="types">${Object.keys(TYPES).map(t=>`<button data-ty="${t}" class="${cur===t?'on':''}" title="${TYPES[t].n}" data-tip="${TYPES[t].n}">${pv(t)}${TYPES[t].n==='Com canteiro'?'Canteiro':TYPES[t].n}</button>`).join('')}</div>`;
 }
 const STREET_COLORS=['#ffffff','#ffe9a8','#ffd166','#f7c59f','#f4a6a6','#cfe3ff','#d6ebc4','#e6e1d6','#c9ccd2','#8d939e'];
 let myColors=[];try{myColors=JSON.parse(localStorage.getItem('editor-cartografico-cores')||'[]');}catch{}
@@ -952,27 +976,27 @@ function renderProps(){
       (g.length>1?`<p class="mute" style="margin-top:-4px">Trecho ${g.indexOf(s)+1} de ${g.length} desta rua. O nome vale para todos; tipo, largura e cor só para este trecho.</p>`:'')+typeChips(s.type||'rua')+
       colorField('pColor',s.color,STREET_COLORS)+`<div class="row2" style="margin-bottom:10px"><label class="row2 mute"><input type="checkbox" id="pSmooth" ${s.smooth?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Curva suave</label></div>`+
       field(`Largura: <b id="pWv">${s.w}</b> px`,`<input type="range" id="pW" min="2" max="30" value="${s.w}">`)+
-      `<p class="mute">${s.nodes.length} pontos. A suavização passa exatamente pelos nós, então os cruzamentos não saem do lugar.</p>
-       <div class="row2"><button id="pRev">Inverter sentido</button><button id="pDef">Usar como padrão</button><button id="pDel" class="danger">Apagar</button></div>`;
+      `<p class="mute tip">A curva passa exatamente pelos pontos, então os cruzamentos não saem do lugar.</p>
+       <div class="acts"><button class="ib" id="pRev" data-tip="Inverter o sentido da rua">⇄<span>Inverter</span></button><button class="ib" id="pDef" data-tip="Usar o tipo, a cor e a largura desta rua nas próximas">★<span>Padrão</span></button><button class="ib danger" id="pDel" data-tip="Apagar esta rua (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
   }else if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(!b){sel=null;return renderProps();}const ho=hoodOf(centroid(b.pts));
     h=field('Número do quarteirão',`<input type="text" id="pNum" value="${esc(b.num??'')}" inputmode="numeric">`)+
-      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · desenhado à mão: arraste os pontos para ajustar":""}</p><div class="row2"><button id="pDel" class="danger">Apagar quarteirão</button></div>`;
+      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · desenhado à mão: arraste os pontos para ajustar":""}</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este quarteirão (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
   }else if(sel?.k==='w'){const w=(S.waters||[]).find(x=>x.id===sel.id);if(!w){sel=null;return renderProps();}
     h=field('Nome',`<input type="text" id="pName" value="${esc(w.name)}" placeholder="Ex.: Córrego do Cedro">`)+waterChips(w.kind)+
       field(`Largura: <b id="pWwv">${w.w}</b> px`,`<input type="range" id="pWw" min="1" max="40" value="${w.w}">`)+
-      colorField('pColor',w.color,WATER_COLORS)+`<p class="mute">Arraste os pontos para ajustar o traçado.</p><div class="row2"><button id="pDel" class="danger">Apagar</button></div>`;
+      colorField('pColor',w.color,WATER_COLORS)+`<p class="mute tip">Arraste os pontos para ajustar o traçado.</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este córrego (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
   }else if(tool==='water'){const D=S.def.water||{kind:'corrego',w:4};
     h=`<p class="mute" style="margin-top:0">Tipo do próximo traçado</p>${waterChips(D.kind)}`+field(`Largura: <b id="dWwv">${D.w}</b> px`,`<input type="range" id="dWw" min="1" max="40" value="${D.w}">`);
   }else if(sel?.k==='h'){const o=S.hoods.find(x=>x.id===sel.id);if(!o){sel=null;return renderProps();}
     h=field('Nome do bairro',`<input type="text" id="pName" value="${esc(o.name)}">`)+
-      colorField('pColor',o.color,HOOD_COLORS)+`<p class="mute">Arraste a área para mover, ou os vértices para ajustar.</p>
-       <div class="row2"><button id="pDel" class="danger">Apagar bairro</button></div>`;
+      colorField('pColor',o.color,HOOD_COLORS)+`<p class="mute tip">Arraste a área para mover, ou os vértices para ajustar.</p>
+       <div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este bairro (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
   }else if(sel?.k==='n'){const n=S.nodes[sel.id];if(!n){sel=null;return renderProps();}const ss=S.streets.filter(s=>s.nodes.includes(sel.id));
     const jm=(S.joins&&S.joins[sel.id])||'auto';
     h=`<p class="mute" style="margin-top:0">Ponto ${ss.length>1?'de encontro':''} em ${ss.map(s=>esc(s.name||'via sem nome')).join(', ')}.</p>`+
-      (ss.length>1?`<p class="mute">Conexão neste ponto</p><div id="joins" class="row2" style="margin-bottom:12px">${Object.entries(JOINS).map(([k,v])=>`<button data-jm="${k}" class="${jm===k?'on':''}">${v}</button>`).join('')}</div>`:'')+
-      (S.streets.some(x=>{const i=x.nodes.indexOf(sel.id);return i>0&&i<x.nodes.length-1;})?`<div class="row2" style="margin-bottom:10px"><button id="pSplit">Dividir via aqui</button></div><p class="mute" style="margin-top:-4px">Separa em dois trechos da mesma rua, para mudar tipo ou largura a partir deste ponto.</p>`:'')+
-      `<div class="row2"><button id="pDel" class="danger">Apagar ponto</button></div>`;
+      (ss.length>1?`<p class="mute" style="margin-bottom:0">Conexão neste ponto</p><div id="joins" class="seg">${Object.entries(JOINS).map(([k,v])=>`<button data-jm="${k}" class="${jm===k?'on':''}" title="${JOIN_TIP[k]}" data-tip="${JOIN_TIP[k]}">${JOIN_IC[k]}${v}</button>`).join('')}</div>`:'')+
+      `<div class="acts">`+(S.streets.some(x=>{const i=x.nodes.indexOf(sel.id);return i>0&&i<x.nodes.length-1;})?`<button class="ib" id="pSplit" data-tip="Dividir a rua aqui em dois trechos, para mudar tipo ou largura a partir deste ponto">✂<span>Dividir</span></button>`:'')+
+      `<button class="ib danger" id="pDel" data-tip="Apagar este ponto (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
   }else if(S.live&&(sel?.k==='img'||tool==='select'&&!sel||!isLive())){h=liveProps();}
   else if(sel?.k==='img'||tool==='select'&&S.img&&!sel){h=imgProps();}
   else if(tool==='street'){
@@ -980,13 +1004,13 @@ function renderProps(){
       field(`Largura: <b id="dWv">${S.def.w}</b> px`,`<input type="range" id="dW" min="2" max="30" value="${S.def.w}">`)+
       field(`Raio do snap: <b id="dRv">${S.def.snapR||12}</b> px`,`<input type="range" id="dR" min="4" max="30" value="${S.def.snapR||12}">`)+
       `<div class="row2" style="margin-bottom:8px"><label class="row2 mute"><input type="checkbox" id="dAutoX" ${autoX()?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Cruzamentos automáticos</label></div>
-       <div class="row2"><button id="bCrossAll" title="Cria um ponto em cada lugar onde duas vias se cruzam sem estar ligadas">Criar cruzamentos no mapa todo</button></div>`;
+       <div class="acts"><button class="ib" id="bCrossAll" title="Cria um ponto em cada lugar onde duas vias se cruzam sem estar ligadas" data-tip="Criar um ponto em cada lugar onde duas ruas se cruzam sem estar ligadas">✚<span>Cruzamentos</span></button></div>`;
   }else if(tool==='number'){
-    h=field('Próximo número',`<input type="number" id="pNext" value="${S.nextNum}" min="1">`)+`<div class="row2"><button id="bAuto">Numerar todos em sequência</button></div>`;
+    h=field('Próximo número',`<input type="number" id="pNext" value="${S.nextNum}" min="1">`)+`<div class="acts"><button class="ib" id="bAuto" data-tip="Numerar todos os quarteirões em sequência">#<span>Numerar todos</span></button></div>`;
   }
-  h+=`<div class="row2" style="margin-top:12px"><button id="bDetect" title="Detectar quarteirões (B)">Detectar quarteirões</button>${tool!=='number'?'<button id="bAuto">Numerar todos</button>':''}</div>`;
-  if(S.live&&isLive()&&sel?.k!=='img'&&!(tool==='select'&&!sel))h+=`<div class="row2" style="margin-top:8px"><button id="bImgP">Mapa ao vivo…</button></div>`;
-  else if(S.img&&sel?.k!=='img'&&!(tool==='select'&&!sel))h+=`<div class="row2" style="margin-top:8px"><button id="bImgP">Imagem de referência…</button></div>`;
+  const fundo=S.live&&isLive()&&sel?.k!=='img'&&!(tool==='select'&&!sel)?'<button class="ib" id="bImgP" data-tip="Ajustes do satélite ao vivo">🛰️<span>Satélite</span></button>':
+    S.img&&sel?.k!=='img'&&!(tool==='select'&&!sel)?'<button class="ib" id="bImgP" data-tip="Ajustes da foto de fundo">🖼️<span>Foto</span></button>':'';
+  h+=`<p class="mute" style="margin:16px 0 0">Mapa todo</p><div class="acts" style="margin-top:4px"><button class="ib" id="bDetect" title="Detectar quarteirões (B)" data-tip="Detectar os quarteirões fechados por ruas (tecla B)">⬚<span>Detectar</span></button>${tool!=='number'?'<button class="ib" id="bAuto" data-tip="Numerar todos os quarteirões em sequência">#<span>Numerar</span></button>':''}${fundo}</div>`;
   el.innerHTML=h;
 }
 function imgProps(){const im=S.img;if(!im)return '<p class="mute">Nenhuma imagem importada.</p>';
@@ -1062,7 +1086,7 @@ P_.addEventListener('click',e=>{
   if(e.target.id==='gFix'&&geoCur){const q=geoCur;geoQuery=false;geoCur=null;geoTap(q);toast('Cole a coordenada correta deste lugar');return;}
   if(e.target.id==='gCopy'){const v=$('#gCur').value;if(!parseLL(v))return;(navigator.clipboard?.writeText(v)||Promise.reject()).then(()=>toast('Coordenada copiada')).catch(()=>{$('#gCur').select();try{document.execCommand('copy');toast('Coordenada copiada');}catch{toast('Selecione e copie o texto');}});return;}
   const gp=e.target.closest('[data-gid]');if(gp&&!e.target.closest('input,button,label')){const g=S.geo.pts.find(o=>o.id===gp.dataset.gid);if(g){sel={k:'g',id:g.id};renderEdit();renderProps();fitTo([{x:g.x-60,y:g.y-60},{x:g.x+60,y:g.y+60}],3);}return;}
-  const id=e.target.id;
+  const id=(e.target.closest('button')||e.target).id;
   if(id==='pDel'&&sel)eraseAt(sel.k,sel.id);
   if(id==='pSplit'&&sel?.k==='n'){const n=sel.id,x=S.streets.find(x=>{const i=x.nodes.indexOf(n);return i>0&&i<x.nodes.length-1;});
     if(x){snapshot();const i=x.nodes.indexOf(n),nw={...x,id:nid('s'),nodes:x.nodes.slice(i)};x.nodes=x.nodes.slice(0,i+1);
@@ -1333,6 +1357,22 @@ try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}c
 $('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
 $('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.toggle('panel');};
 $('#sideClose').onclick=()=>document.body.classList.remove('panel');
+$('#hintX').onclick=()=>{if(!hiddenTips.includes(tool))hiddenTips.push(tool);try{localStorage.setItem('editor-cartografico-dicas-ocultas',JSON.stringify(hiddenTips));}catch{}
+  $('#hint').hidden=true;toast('Dica escondida. Para ver de novo, segure o botão da ferramenta.',null,3500);};
+$('#bTips').onclick=()=>{const on=document.body.classList.contains('semdicas');setTips(on);if(on){hiddenTips=[];try{localStorage.removeItem('editor-cartografico-dicas-ocultas');}catch{}$('#hint').hidden=false;}
+  toast(on?'Dicas ligadas':'Dicas desligadas. Segure qualquer botão para ver o que ele faz.',null,3500);};
+try{setTips(localStorage.getItem('editor-cartografico-dicas')!=='off');}catch{setTips(true);}
+// segure um botão para ver a dica dele
+{let tT=0,tShown=false,tStart=null,tHide=0;const bub=$('#tipBubble');
+  const showTip=el=>{const txt=el.dataset.tip||el.getAttribute('title');if(!txt)return;bub.textContent=txt;bub.classList.add('show');
+    const r=el.getBoundingClientRect(),bw=bub.offsetWidth,bh=bub.offsetHeight;let x=r.left+r.width/2-bw/2,y=r.top-bh-8;if(y<6)y=r.bottom+8;
+    x=Math.max(8,Math.min(innerWidth-bw-8,x));bub.style.left=x+'px';bub.style.top=y+'px';clearTimeout(tHide);tHide=setTimeout(()=>bub.classList.remove('show'),3000);};
+  document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;const el=e.target.closest?.('[data-tip],button[title]');if(!el)return;
+    tStart={x:e.clientX,y:e.clientY};tShown=false;clearTimeout(tT);tT=setTimeout(()=>{tShown=true;showTip(el);navigator.vibrate?.(15);},450);},true);
+  document.addEventListener('pointermove',e=>{if(tStart&&Math.hypot(e.clientX-tStart.x,e.clientY-tStart.y)>10){clearTimeout(tT);tStart=null;}},true);
+  const fim=()=>{clearTimeout(tT);tStart=null;};document.addEventListener('pointerup',fim,true);document.addEventListener('pointercancel',fim,true);
+  document.addEventListener('click',e=>{if(tShown){tShown=false;e.preventDefault();e.stopPropagation();}},true);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest?.('[data-tip],button[title]'))e.preventDefault();});}
 $('#bMenu').onclick=e=>{e.stopPropagation();document.body.classList.remove('panel');document.body.classList.toggle('menu');};
 $('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='bNew'&&b.id!=='bLive')document.body.classList.remove('menu');});
 svg.addEventListener('pointerdown',()=>document.body.classList.remove('menu'),true);
