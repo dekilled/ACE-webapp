@@ -5,3 +5,4 @@ export * from './ciclos';
 export * from './geo';
 export * from './lab';
 export * from './validacoes';
+export * from './mapa-svg';

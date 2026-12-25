@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor cartográfico</title>
+<meta name="claude:search" content="Editor cartográfico em SVG para traçar ruas sobre uma imagem de satélite de referência. Clique em pontos para desenhar ruas, suavize curvas, detecte quarteirões automaticamente, delimite bairros com cores e numere quarteirões. Interface escura de aplicativo de desenho vetorial com barra de ferramentas, camadas e propriedades, parecida com um editor GIS simples. Exporta SVG, PNG e projeto editável e salva localmente.">
+<style>
+:root{color-scheme:dark;--bg:#14171d;--panel:#222731;--panel2:#2b313d;--line:#3a4150;--ink:#e8eaf0;--mute:#9aa3b5;--acc:#a98bff;--acc2:#7c5cff;--danger:#ff6b6b;--paper:#f3efe6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:36px}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.on{background:var(--acc2);border-color:var(--acc);color:#fff}
+input[type=text],input[type=number],select{background:#161a21;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;font-size:16px}
+input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:18px;margin:0 12px 0 0;font-weight:700;white-space:nowrap}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+main{display:grid;grid-template-columns:74px minmax(0,1fr) 290px;min-height:0}
+#tools{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding:10px 8px;overflow:auto}
+#tools button{width:58px;height:56px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}
+#tools .tl{font-size:10.5px;line-height:1;color:var(--mute)}
+#tools button.on .tl{color:#fff}
+#tools button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tools button kbd{position:absolute;right:3px;top:1px;font-size:10px;color:var(--mute);font-family:inherit}
+#tools button.on kbd{color:#e6dcff}
+#attr{position:absolute;left:6px;bottom:4px;font-size:10px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;pointer-events:none;opacity:.85}
+#stage{position:relative;overflow:hidden;background:#0f1216;touch-action:none}
+#stage.final{background:var(--paper)}
+#svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+#loupe{position:absolute;width:150px;height:150px;border-radius:50%;border:3px solid var(--acc);box-shadow:0 6px 24px rgba(0,0,0,.5);overflow:hidden;pointer-events:none;display:none;background:#0f1216;z-index:2}
+#loupe svg{width:100%;height:100%;display:block}
+#loupe:after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000}
+#actbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;gap:8px;background:rgba(20,23,29,.92);border:1px solid var(--line);border-radius:14px;padding:8px;z-index:2}
+#actbar.show{display:flex}
+#actbar button{min-height:48px;min-width:48px;padding:8px 16px;font-size:16px}
+#actbar .ok{background:#2f9e6a;border-color:#4fd195;color:#fff}
+#zoombar{position:absolute;right:12px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:2}
+#zoombar button{width:48px;height:48px;padding:0;font-size:20px;background:rgba(34,39,49,.92)}
+body.pen #actbar button{min-height:56px;font-size:17px}
+#hint{position:absolute;left:12px;top:12px;background:rgba(20,23,29,.88);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;max-width:min(520px,80%);pointer-events:none}
+#side{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px}
+#side h2{font-size:15px;margin:0 0 8px}
+.layer{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--panel2);margin-bottom:4px;cursor:pointer;font-size:14px}
+.layer input{accent-color:var(--acc);width:18px;height:18px}
+.row{display:grid;gap:4px;margin-bottom:10px}
+.row label{font-size:13px;color:var(--mute)}
+.row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mute{color:var(--mute);font-size:13px}
+#types{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-bottom:12px}
+#types button{display:grid;justify-items:center;gap:4px;padding:6px 4px;font-size:13px;min-height:58px}
+#types svg{width:60px;height:20px;display:block}
+.sws{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.sw{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+@media(pointer:coarse){.sw{width:36px;height:36px}}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+#list{max-height:220px;overflow:auto;display:grid;gap:2px}
+#list div{padding:5px 8px;border-radius:6px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+#list div:hover,#list div.sel{background:var(--panel2)}
+#list span{color:var(--mute);font-size:12px}
+footer{display:flex;gap:18px;padding:6px 14px;background:var(--bg);border-top:1px solid var(--line);font-size:13px;color:var(--mute);flex-wrap:wrap}
+footer b{color:var(--ink);font-weight:500}
+#toast{position:fixed;left:50%;top:120px;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:5}
+#toast.show{opacity:1}
+.danger{color:var(--danger)}
+#menu{display:none;position:fixed;top:58px;left:10px;z-index:8;flex-direction:column;align-items:stretch;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);width:min(380px,calc(100vw - 20px));max-height:calc(100vh - 70px);overflow:auto}
+body.menu #menu{display:flex}
+#menu .mh{margin:6px 2px 0;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+#menu .grp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#menu .grp.ex{grid-template-columns:1fr}
+#menu button{min-height:46px;text-align:left}
+#menu button small{display:block;color:var(--mute);font-size:12px}
+@media(min-width:901px){#bPanel{display:none}}
+.mob,.sm{display:none}
+.ovl{position:fixed;inset:0;background:rgba(8,10,14,.75);z-index:20;display:grid;place-items:center;padding:16px}
+.ovl[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);position:relative}
+.card.wide{width:min(640px,100%)}
+.card h2{margin:0;font-size:22px}
+.card p{margin:0 0 4px;color:var(--mute)}
+.big{min-height:56px;font-size:17px;text-align:left;padding:10px 16px}
+button.ok{background:#2f9e6a;border-color:#4fd195;color:#fff}
+.link{background:none;border:0;color:var(--acc);text-decoration:underline;align-self:center}
+.x{position:absolute;right:12px;top:12px;min-height:40px;width:40px;padding:0}
+#helpBody h3{margin:16px 0 6px;font-size:16px}
+#helpBody p{margin:0;color:var(--ink)}
+.htool{display:flex;gap:12px;align-items:center;padding:5px 0}
+.htool svg{width:26px;height:26px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#saveChip{position:absolute;left:8px;bottom:20px;font-size:12px;background:rgba(20,23,29,.82);border:1px solid var(--line);border-radius:20px;padding:3px 10px;pointer-events:none;z-index:2;color:#9be7b9}
+#liveMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 24px));background:rgba(20,23,29,.97);border:1px solid var(--line);border-radius:14px;padding:16px;z-index:3;display:flex;flex-direction:column;gap:8px;font-size:14px}
+#liveMsg[hidden]{display:none}
+.res{display:block;width:100%;text-align:left;margin-bottom:6px;font-size:14px}
+details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
+#toast.act{pointer-events:auto;display:flex;gap:12px;align-items:center}
+#toast button{background:#fff;color:#5a3fd6;border:0;min-height:32px;padding:4px 12px;font-weight:700}
+@media(max-width:900px){main{grid-template-columns:66px minmax(0,1fr)}#side{position:absolute;right:0;top:0;bottom:0;width:280px;z-index:3;display:none}body.panel #side{display:flex}#tools button{width:52px;height:52px}}
+/* ---------- celular / telas baixas ---------- */
+@media(max-width:700px),(max-height:520px){
+  header{flex-wrap:nowrap;gap:6px;padding:6px 8px}
+  header h1,header .sep,footer,#zoombar{display:none}
+  header button{min-height:42px;padding:6px 9px;font-size:14px}
+  header .grp{flex-wrap:nowrap;gap:4px}
+  #toast{top:auto;bottom:calc(88px + env(safe-area-inset-bottom,0px));font-size:14px;max-width:92vw;text-align:center}
+  #side hr{display:none}
+  #secProps{order:-1}
+  #sideClose{order:-2}
+  #modes button{padding:6px 5px;font-size:12.5px}
+  header{gap:4px}
+  #bUndo,#bRedo{padding:6px 8px}
+  #bPanel{padding:6px 8px}
+  #side{gap:16px}
+  #layers{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .layer{margin:0;font-size:13px;padding:6px 8px}
+  .mob{display:block}
+  #modes .lg{display:none}#modes .sm{display:inline}
+  #bMenu{font-size:20px;min-width:44px}
+  #menu{top:56px;left:8px}
+  header .lg{display:none}header .sm{display:inline}
+  #bHelp{display:none}
+  #hint{font-size:12px;padding:6px 10px;top:8px;left:8px;max-width:calc(100% - 16px);transition:opacity .4s}
+  #hint.gone{opacity:0}
+  #side{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:62vh;z-index:7;display:none;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);padding-top:8px}
+  body.panel #side{display:flex}
+  #sideClose{align-self:center;min-height:36px;padding:4px 18px;border-radius:20px;font-size:14px}
+  #actbar{bottom:10px}
+}
+@media(max-width:700px){
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #stage{grid-row:1}
+  #tools{grid-row:2;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));overflow:visible}
+  #tools button{width:auto;flex:1;height:54px;padding:0 1px;max-width:64px}
+  #tools button svg{width:22px;height:22px}
+  #tools .tl{font-size:9.5px}
+  #tools{gap:2px}
+  #tools button kbd{display:none}
+}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+/* map styles */
+.st-case{fill:none;stroke:#23262d;stroke-linecap:butt;stroke-linejoin:round}
+.st{fill:none;stroke-linecap:butt;stroke-linejoin:round;cursor:pointer}
+.st-sel{fill:none;stroke:var(--acc);stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.wlbl{font:italic 600 11px Inter,system-ui,sans-serif;fill:#2f6fb0;paint-order:stroke;stroke:#fff;stroke-width:3px;pointer-events:none}
+.lbl{font:600 11px Inter,system-ui,sans-serif;fill:#2a2d35;paint-order:stroke;stroke:#fff;stroke-width:3px;pointer-events:none}
+.num{font:700 14px Inter,system-ui,sans-serif;fill:#3b2d10;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fff8e6;stroke-width:3px;pointer-events:none}
+.hname{font:800 20px Inter,system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:5px;pointer-events:none;opacity:.8;letter-spacing:.5px}
+.nd{fill:#fff;stroke:var(--acc2);cursor:move}
+.nd.x{fill:var(--acc);stroke:#fff}
+</style>
+</head>
+<body>
+<header>
+  <button id="bMenu" title="Menu: abrir, guardar, satélite, enviar" aria-label="Menu"><span>☰</span><span class="lg"> Menu</span></button>
+  <h1>Editor cartográfico</h1>
+  <div id="menu">
+    <p class="mh">Meu mapa</p>
+    <div class="grp">
+      <button id="bHome">🏠 Início</button>
+      <button id="bHelp2">❓ Como usar</button>
+      <button id="bOpen" title="Abrir um mapa guardado (.json)">📂 Abrir mapa guardado</button>
+      <button id="bProj" title="Baixa uma cópia do mapa para guardar ou levar para outro aparelho">💾 Guardar cópia do mapa</button>
+      <button id="bNew" title="Começar um mapa vazio">✨ Novo mapa</button>
+    </div>
+    <p class="mh">Fundo do mapa</p>
+    <div class="grp">
+      <button id="bLive" title="Foto de satélite ao vivo, com a localização exata de cada ponto">🛰️ Satélite ao vivo</button>
+      <button id="bImg" title="Usar uma foto ou print como fundo">🖼️ Usar foto ou print</button>
+    </div>
+    <p class="mh">Enviar ou imprimir</p>
+    <div class="grp ex">
+      <button id="bPng">🖨️ Imagem (PNG)<small>Para ver, imprimir ou mandar no WhatsApp</small></button>
+      <button id="bSvg">🦟 SVG<small>Para o app das ovitrampas</small></button>
+      <button id="bKml">🌎 KML<small>Para abrir no Google Earth</small></button>
+      <button id="bGeoJ">🗺️ GeoJSON<small>Para programas de mapa (QGIS)</small></button>
+    </div>
+    <label class="row2 mute" id="frameOpt" title="Os cantos do arquivo exportado ficam iguais aos cantos da foto de fundo"><input type="checkbox" id="exFrame" style="width:20px;height:20px;accent-color:var(--acc)">Recortar no tamanho da foto de fundo</label>
+    <p class="mh">Caneta</p>
+    <button id="bPen" title="S Pen desenha, dedo só navega (P)">✍️ Modo S Pen (o dedo só arrasta)</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="bUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶<span class="lg"> Desfazer</span></button>
+    <button id="bRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷<span class="lg"> Refazer</span></button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp" id="modes">
+    <button data-m="sat" title="Só a foto de fundo (1)"><span class="lg">Só a foto</span><span class="sm">Foto</span></button>
+    <button data-m="over" class="on" title="Foto com o desenho por cima (2)"><span class="lg">Foto + mapa</span><span class="sm">Ambos</span></button>
+    <button data-m="final" title="Só o mapa desenhado (3)"><span class="lg">Só o mapa</span><span class="sm">Mapa</span></button>
+  </div>
+  <button id="bHelp" title="Como usar" style="margin-left:auto">❓ Ajuda</button>
+  <button id="bPanel" title="Opções do que está selecionado">Opções</button>
+  <input type="file" id="fImg" accept="image/*" hidden>
+  <input type="file" id="fProj" accept=".json,application/json" hidden>
+</header>
+<main>
+  <nav id="tools"></nav>
+  <div id="stage" class="over">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+      <defs id="defs"></defs>
+      <g id="world">
+        <g id="gImg"></g>
+        <g id="gMap">
+          <g id="gHood"></g>
+          <g id="gBlock"></g>
+          <g id="gWater"></g>
+          <g id="gStreet"></g>
+          <g id="gLabel"></g>
+          <g id="gNum"></g>
+          <g id="gHname"></g>
+        </g>
+        <g id="gEdit"></g>
+      </g>
+    </svg>
+    <div id="hint"></div>
+    <div id="saveChip">✓ Salvo</div>
+    <div id="liveMsg" hidden><b>🛰️ A foto de satélite não carregou</b><span>Pode ser:<br>• o celular ou computador está sem internet;<br>• o app foi aberto dentro do Claude (abra o arquivo baixado no navegador);<br>• a internet do serviço bloqueia o site das imagens.</span><button id="liveRetry">Tentar de novo</button></div>
+    <div id="attr" style="display:none"></div>
+    <div id="loupe"><svg><g id="loupeG"><use href="#world"/></g></svg></div>
+    <div id="actbar"><button id="aUndo" title="Remover último ponto">Desfazer ponto</button><button id="aOk" class="ok">Concluir</button><button id="aCancel">Cancelar</button></div>
+    <div id="zoombar"><button id="zIn" title="Aproximar (+)">+</button><button id="zOut" title="Afastar (−)">−</button><button id="zFit" title="Enquadrar tudo (0)" style="font-size:14px">⤢</button></div>
+  </div>
+  <aside id="side">
+    <button id="sideClose" class="mob">Fechar painel</button>
+    <section id="secLayers">
+      <h2>O que aparece no mapa</h2>
+      <div id="layers"></div>
+    </section>
+    <hr>
+    <section id="secProps">
+      <h2>Ajustes</h2>
+      <div id="props"></div>
+    </section>
+    <hr>
+    <section>
+      <h2>Ruas</h2>
+      <input type="text" id="search" placeholder="Buscar rua…" style="margin-bottom:6px">
+      <div id="list"></div>
+    </section>
+  </aside>
+</main>
+<footer>
+  <span>Snap: <b id="fSnap">ativo</b></span>
+  <span>Ferramenta: <b id="fTool"></b></span>
+  <span>Ruas: <b id="fSt">0</b> · Quarteirões: <b id="fBl">0</b> · Bairros: <b id="fHo">0</b></span>
+  <span>Zoom: <b id="fZoom">100%</b></span>
+  <span id="fGeo" style="font-family:ui-monospace,monospace;color:var(--ink)"></span>
+  <span id="fSave">Salvo localmente</span>
+</footer>
+<div id="toast"></div>
+<div id="welcome" class="ovl" hidden><div class="card">
+  <h2>Olá! 👋</h2>
+  <p>Aqui você desenha o mapa da sua cidade: ruas, quarteirões e bairros, com a localização exata de cada ponto.</p>
+  <button id="wCont" class="big">▶️ Continuar meu mapa</button>
+  <button id="wLive" class="big ok">🛰️ Começar o mapa da minha cidade</button>
+  <button id="wOpen" class="big">📂 Abrir um mapa guardado</button>
+  <button id="wDemo" class="big">👀 Ver um exemplo</button>
+  <button id="wHelp" class="link">❓ Como usar</button>
+</div></div>
+<div id="help" class="ovl" hidden><div class="card wide"><button id="hClose" class="x" aria-label="Fechar">✕</button><h2>Como usar</h2><div id="helpBody"></div><button id="hOk" class="big ok" style="margin-top:12px">Entendi</button></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPES={
+  rua:{n:'Rua',w:8,color:'#ffffff'},
+  avenida:{n:'Avenida',w:14,color:'#ffe9a8'},
+  travessa:{n:'Travessa',w:5,color:'#ffffff'},
+  ponte:{n:'Ponte',w:8,color:'#ffffff'},
+  canteiro:{n:'Com canteiro',w:16,color:'#ffffff'},
+};
+const MED='#7fb763';
+const WATER={corrego:{n:'Córrego',w:4,color:'#4f8fd6'},rio:{n:'Rio',w:14,color:'#9cc6ef'}};
+const WATER_COLORS=['#4f8fd6','#3a78c2','#6fa8dc','#9cc6ef','#2f6fb0','#5fb3c9'];
+const HOOD_COLORS=['#f4a261','#2a9d8f','#e76f51','#8ab17d','#e9c46a','#7b9acc','#c77dff','#f28482'];
+
+/* ---------- estado ---------- */
+const blank=()=>({v:1,seq:1,img:null,joins:{},nodes:{},streets:[],blocks:[],hoods:[],nextNum:1,
+  geo:{pts:[]},waters:[],layers:{img:true,hood:true,block:true,street:true,label:true,num:true,water:true},
+  def:{w:8,color:'#ffffff',smooth:true,type:'rua'}});
+let S=blank();
+let view={x:0,y:0,k:1};
+let tool='street', mode='over', snap=true;
+let sel=null;          // {k:'s'|'b'|'h'|'n'|'img', id}
+let draw=[];           // pontos em construção [{x,y,node?,seg?}]
+let hover=null;        // ponto do cursor (mundo)
+let drag=null;
+let undoS=[],redoS=[];
+const nid=p=>p+(S.seq++);
+
+/* ---------- histórico ---------- */
+// guarda o estado ANTES de uma mudança; estados repetidos não viram passo
+function snapshot(){const cur=JSON.stringify(S);if(undoS[undoS.length-1]!==cur)undoS.push(cur);if(undoS.length>80)undoS.shift();redoS=[];}
+function undo(){const cur=JSON.stringify(S);while(undoS.length&&undoS[undoS.length-1]===cur)undoS.pop();if(!undoS.length){toast('Nada para desfazer');return;}
+  redoS.push(cur);S=JSON.parse(undoS.pop());norm();sel=null;draw=[];all();save();}
+function redo(){const cur=JSON.stringify(S);while(redoS.length&&redoS[redoS.length-1]===cur)redoS.pop();if(!redoS.length){toast('Nada para refazer');return;}
+  undoS.push(cur);S=JSON.parse(redoS.pop());norm();sel=null;draw=[];all();save();}
+
+/* ---------- geometria ---------- */
+const P=id=>S.nodes[id];
+function curvePts(pts,smooth,pre,post){ // pontos -> segmentos bezier; pre/post = vizinhos do trecho anterior/seguinte
+  const segs=[];
+  for(let i=0;i<pts.length-1;i++){
+    const p1=pts[i],p2=pts[i+1];
+    if(!smooth||(pts.length<3&&!pre&&!post)){segs.push([p1,p1,p2,p2]);continue;}
+    const p0=pts[i-1]||(i===0&&pre)||p1,p3=pts[i+2]||(i+2===pts.length&&post)||p2,t=1/6;
+    segs.push([p1,{x:p1.x+(p2.x-p0.x)*t,y:p1.y+(p2.y-p0.y)*t},{x:p2.x-(p3.x-p1.x)*t,y:p2.y-(p3.y-p1.y)*t},p2]);
+  }
+  return segs;
+}
+function pathD(pts,smooth,pre,post){
+  if(pts.length<2)return '';
+  const segs=curvePts(pts,smooth,pre,post);
+  let d=`M${f(pts[0].x)} ${f(pts[0].y)}`;
+  for(const [a,b,c,e] of segs) d+= (b===a&&c===e)?`L${f(e.x)} ${f(e.y)}`:`C${f(b.x)} ${f(b.y)} ${f(c.x)} ${f(c.y)} ${f(e.x)} ${f(e.y)}`;
+  return d;
+}
+const f=n=>Math.round(n*10)/10;
+/* ---------- vias com o mesmo nome = uma rua só, em trechos ---------- */
+const nkey=s=>(s.name||'').trim().toLowerCase();
+function partnerAt(s,n){ // trecho da mesma rua que continua neste nó (se houver exatamente um)
+  const k=nkey(s);if(!k)return null;
+  const ps=S.streets.filter(o=>o!==s&&nkey(o)===k&&(o.nodes[0]===n||o.nodes[o.nodes.length-1]===n));
+  return ps.length===1?ps[0]:null;
+}
+function extOf(s){
+  if(!s.smooth)return[null,null];
+  const nb=(n)=>{const p=partnerAt(s,n);if(!p||!p.smooth)return null;const i=p.nodes[0]===n?1:p.nodes.length-2;return P(p.nodes[i])||null;};
+  return[nb(s.nodes[0]),nb(s.nodes[s.nodes.length-1])];
+}
+const sCurve=s=>curvePts(streetPts(s),s.smooth,...extOf(s));
+const sPath=s=>pathD(streetPts(s),s.smooth,...extOf(s));
+function streetGroups(){ // componentes conectados de trechos com o mesmo nome
+  const by={},out=[];S.streets.forEach(s=>{const k=nkey(s);if(k)(by[k]??=[]).push(s);else out.push([s]);});
+  for(const k in by){const L=by[k],seen=new Set();
+    for(const s0 of L){if(seen.has(s0))continue;const g=[],st=[s0];seen.add(s0);
+      while(st.length){const a=st.pop();g.push(a);const ns=new Set(a.nodes);
+        for(const b of L)if(!seen.has(b)&&b.nodes.some(n=>ns.has(n))){seen.add(b);st.push(b);}}
+      out.push(g);}}
+  return out;
+}
+const groupOf=s=>streetGroups().find(g=>g.includes(s))||[s];
+function chainOf(g){ // ordena os trechos em sequência; null se a rua tiver ramificação
+  if(g.length===1)return[{s:g[0],rev:false}];
+  const cnt={};g.forEach(s=>[s.nodes[0],s.nodes[s.nodes.length-1]].forEach(n=>cnt[n]=(cnt[n]||0)+1));
+  if(Object.values(cnt).some(c=>c>2))return null;
+  let start=Object.keys(cnt).find(n=>cnt[n]===1);if(!start)return null;
+  const used=new Set(),ch=[];let cur=start;
+  while(ch.length<g.length){const s=g.find(o=>!used.has(o)&&(o.nodes[0]===cur||o.nodes[o.nodes.length-1]===cur));if(!s)return null;
+    used.add(s);const rev=s.nodes[0]!==cur;ch.push({s,rev});cur=rev?s.nodes[0]:s.nodes[s.nodes.length-1];}
+  return ch;
+}
+function chainPoly(ch){const out=[];ch.forEach(({s,rev},i)=>{let pl=polyOf(s);if(rev)pl=pl.slice().reverse();out.push(...(i?pl.slice(1):pl));});return out;}
+function bez([a,b,c,d],t){const u=1-t;return{x:u*u*u*a.x+3*u*u*t*b.x+3*u*t*t*c.x+t*t*t*d.x,y:u*u*u*a.y+3*u*u*t*b.y+3*u*t*t*c.y+t*t*t*d.y};}
+function area(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p.x*q.y-q.x*p.y;}return a/2;}
+function centroid(pts){const A=area(pts);if(Math.abs(A)<1e-6){let x=0,y=0;pts.forEach(p=>{x+=p.x;y+=p.y});return{x:x/pts.length,y:y/pts.length};}
+  let cx=0,cy=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length],c=p.x*q.y-q.x*p.y;cx+=(p.x+q.x)*c;cy+=(p.y+q.y)*c;}return{x:cx/(6*A),y:cy/(6*A)};}
+function inPoly(pt,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+function segProj(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((p.x-a.x)*dx+(p.y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=a.x+t*dx,y=a.y+t*dy;return{x,y,t,d:Math.hypot(p.x-x,p.y-y)};}
+const streetPts=s=>s.nodes.map(P);
+
+/* ---------- snap ---------- */
+function findSnap(p,exclude){
+  const r=(S.def.snapR||12)*snapMul/view.k;let best=null;
+  for(const id in S.nodes){if(exclude&&exclude.has(id))continue;const n=S.nodes[id],d=Math.hypot(n.x-p.x,n.y-p.y);if(d<r&&(!best||d<best.d))best={x:n.x,y:n.y,node:id,d};}
+  if(best)return best;
+  for(const s of S.streets){for(let i=0;i<s.nodes.length-1;i++){
+    const a=P(s.nodes[i]),b=P(s.nodes[i+1]);if(exclude&&(exclude.has(s.nodes[i])||exclude.has(s.nodes[i+1])))continue;
+    const q=segProj(p,a,b);if(q.d<r*.8&&q.t>0.02&&q.t<0.98&&(!best||q.d<best.d))best={x:q.x,y:q.y,seg:{s:s.id,i},d:q.d};}}
+  return best;
+}
+function insertOnSeg(seg,x,y){ // cria nó dentro de uma rua existente
+  const s=S.streets.find(o=>o.id===seg.s);const id=nid('n');S.nodes[id]={x,y};
+  // procurar o segmento ainda válido mais próximo (índices podem ter mudado)
+  let bi=seg.i,bd=Infinity;for(let i=0;i<s.nodes.length-1;i++){const q=segProj({x,y},P(s.nodes[i]),P(s.nodes[i+1]));if(q.d<bd){bd=q.d;bi=i;}}
+  s.nodes.splice(bi+1,0,id);return id;
+}
+function resolvePoint(p){if(p.node&&S.nodes[p.node])return p.node;if(p.seg)return insertOnSeg(p.seg,p.x,p.y);const id=nid('n');S.nodes[id]={x:p.x,y:p.y};return id;}
+
+/* ---------- cruzamentos automáticos ---------- */
+const autoX=()=>S.def.autoX!==false;
+function segSamples(sg){if(sg[1]===sg[0]&&sg[2]===sg[3])return[sg[0],sg[3]];const o=[];for(let k=0;k<=12;k++)o.push(bez(sg,k/12));return o;}
+function segX(p,p2,q,q2){const rx=p2.x-p.x,ry=p2.y-p.y,sx=q2.x-q.x,sy=q2.y-q.y,d=rx*sy-ry*sx;if(Math.abs(d)<1e-9)return null;
+  const t=((q.x-p.x)*sy-(q.y-p.y)*sx)/d,u=((q.x-p.x)*ry-(q.y-p.y)*rx)/d;
+  return(t>1e-6&&t<1-1e-6&&u>1e-6&&u<1-1e-6)?{x:p.x+t*rx,y:p.y+t*ry}:null;}
+function bbox(pts){let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const p of pts){a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y);}return[a,b,c,d];}
+function crossOnce(A,B,tol){ // acha UM cruzamento entre A e B e o transforma em nó comum; true se mudou algo
+  const ca=sCurve(A),cb=sCurve(B),sa=ca.map(segSamples),sb=cb.map(segSamples),ba=sa.map(bbox),bb=sb.map(bbox);
+  for(let i=0;i<ca.length;i++)for(let j=0;j<cb.length;j++){
+    const ea=[A.nodes[i],A.nodes[i+1]],eb=[B.nodes[j],B.nodes[j+1]];
+    if(ea.some(n=>eb.includes(n)))continue;
+    const [a0,a1,a2,a3]=ba[i],[b0,b1,b2,b3]=bb[j];if(a2<b0-tol||b2<a0-tol||a3<b1-tol||b3<a1-tol)continue;
+    for(let k=0;k<sa[i].length-1;k++)for(let m=0;m<sb[j].length-1;m++){
+      const X=segX(sa[i][k],sa[i][k+1],sb[j][m],sb[j][m+1]);if(!X)continue;
+      // cruzamento colado num ponto que já existe: liga esse ponto à outra via
+      const na=ea.find(n=>Math.hypot(P(n).x-X.x,P(n).y-X.y)<tol),nb=eb.find(n=>Math.hypot(P(n).x-X.x,P(n).y-X.y)<tol);
+      if(na&&!nb){B.nodes.splice(j+1,0,na);return true;}
+      if(nb&&!na){A.nodes.splice(i+1,0,nb);return true;}
+      if(na&&nb){mergeNodes(nb,na);return true;}
+      const id=nid('n');S.nodes[id]={x:f(X.x),y:f(X.y)};A.nodes.splice(i+1,0,id);B.nodes.splice(j+1,0,id);return true;
+    }
+  }
+  return false;
+}
+function autoCross(only){ // only = lista de vias a checar (ou todas); devolve quantos cruzamentos criou
+  const tol=Math.max(1.5,4/view.k);let n=0,guard=0;
+  const isBridge=()=>false; // pontes ficam no nível da rua: cruzam normalmente
+  const L=(only||S.streets).filter(s=>!isBridge(s));
+  for(const A of L)for(const B of S.streets){
+    if(A===B||isBridge(B)||!S.streets.includes(A))continue;
+    if(!only&&S.streets.indexOf(B)<S.streets.indexOf(A))continue;   // cada par uma vez
+    while(guard++<3000&&crossOnce(A,B,tol))n++;
+  }
+  return n;
+}
+
+/* ---------- quarteirões (faces do grafo planar) ---------- */
+function detectBlocks(){
+  snapshot();
+  const adj={},edgeCurve={};
+  for(const s of S.streets){
+    const pts=streetPts(s),segs=sCurve(s);
+    segs.forEach((sg,i)=>{
+      const u=s.nodes[i],v=s.nodes[i+1];if(u===v)return;
+      (adj[u]??=new Set).add(v);(adj[v]??=new Set).add(u);
+      const smp=[];for(let k=1;k<10;k++)smp.push(bez(sg,k/10));
+      const straight=sg[1]===sg[0];
+      edgeCurve[u+'>'+v]=straight?[]:smp;edgeCurve[v+'>'+u]=straight?[]:smp.slice().reverse();
+    });
+  }
+  const sorted={};
+  for(const u in adj){const pu=P(u);sorted[u]=[...adj[u]].sort((a,b)=>Math.atan2(P(a).y-pu.y,P(a).x-pu.x)-Math.atan2(P(b).y-pu.y,P(b).x-pu.x));}
+  const seen=new Set(),faces=[];
+  for(const u in sorted)for(const v of sorted[u]){
+    if(seen.has(u+'>'+v))continue;
+    const cyc=[];let a=u,b=v,guard=0;
+    while(!seen.has(a+'>'+b)&&guard++<5000){seen.add(a+'>'+b);cyc.push([a,b]);const L=sorted[b],i=L.indexOf(a);const c=L[(i-1+L.length)%L.length];a=b;b=c;}
+    const poly=[];for(const [x,y] of cyc){poly.push({...P(x)});poly.push(...edgeCurve[x+'>'+y]);}
+    faces.push({cyc,poly,A:area(poly)});
+  }
+  // faces internas têm área positiva (y para baixo), externas negativa
+  const man=S.blocks.filter(b=>b.manual),old=S.blocks.filter(b=>!b.manual);const nb=[];
+  for(const fc of faces){
+    if(fc.A<=50)continue;
+    const c=centroid(fc.poly);if(man.some(m=>inPoly(c,m.pts)||inPoly(centroid(m.pts),fc.poly)))continue;
+    const prev=old.find(o=>inPoly(centroid(o.pts),fc.poly));
+    nb.push({id:prev?prev.id:nid('b'),num:prev?prev.num:null,pts:fc.poly.map(p=>({x:f(p.x),y:f(p.y)})),c});
+  }
+  S.blocks=[...nb,...man];all();save();toast(`${nb.length} quarteirões detectados`+(man.length?` + ${man.length} manuais mantidos`:''));
+}
+function autoNumber(){
+  if(!S.blocks.length){toast('Detecte os quarteirões primeiro');return;}
+  snapshot();
+  const bs=S.blocks.map(b=>({b,c:centroid(b.pts)}));
+  const h=Math.sqrt(bs.reduce((s,o)=>s+Math.abs(area(o.b.pts)),0)/bs.length)||100;
+  bs.sort((p,q)=>Math.round(p.c.y/h)-Math.round(q.c.y/h)||p.c.x-q.c.x);
+  bs.forEach((o,i)=>o.b.num=i+1);S.nextNum=bs.length+1;all();save();toast('Numeração sequencial aplicada');
+}
+const hoodOf=pt=>S.hoods.find(h=>inPoly(pt,h.pts));
+
+/* ---------- render ---------- */
+const svg=$('#svg'),world=$('#world');
+function setView(){world.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.k})`);$('#fZoom').textContent=Math.round(view.k*100)+'%';if(S.live)scheduleTiles();renderEdit();}
+/* ---------- mapa ao vivo (Web Mercator): coordenadas exatas, sem pontos de controle ----------
+   Coordenadas do mundo = pixels Web Mercator no zoom L.z, menos a origem (ox,oy). */
+const TS=256,LIVE_SRC={esri:{n:'Esri World Imagery',url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,attr:'Imagens © Esri, Maxar, Earthstar Geographics'}};
+const isLive=()=>!!(S.live&&S.live.ox!=null);
+const mercPx=(lat,lon,z)=>{const n=TS*2**z,s=Math.sin(lat*Math.PI/180);return{x:(lon+180)/360*n,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n};};
+const mercLL=(X,Y,z)=>{const n=TS*2**z;return{lon:X/n*360-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*Y/n)))*180/Math.PI};};
+const liveLL=(x,y)=>mercLL(x+S.live.ox,y+S.live.oy,S.live.z);
+const liveXY=(lat,lon)=>{const p=mercPx(lat,lon,S.live.z);return{x:p.x-S.live.ox,y:p.y-S.live.oy};};
+// até que zoom existe foto neste lugar? A Esri responde pelo "tilemap"; acima disso o app amplia a última foto boa
+const availC=new Map();
+function probeTile(z,x,y){const k=z+'/'+x+'/'+y;if(availC.has(k))return;availC.set(k,'p');
+  fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/${z}/${y}/${x}/1/1`).then(r=>r.json())
+    .then(j=>{availC.set(k,Array.isArray(j?.data)&&j.data[0]===0?0:1);scheduleTiles();}).catch(()=>{availC.set(k,1);scheduleTiles();});}
+function availZ(want,cx,cy){const L=S.live;if((L.src||'esri')!=='esri')return want;
+  for(let z=want;z>=12;z--){const s=TS*2**(L.z-z),x=Math.floor((cx+L.ox)/s),y=Math.floor((cy+L.oy)/s),v=availC.get(z+'/'+x+'/'+y);
+    if(v===1)return z;if(v===undefined)probeTile(z,x,y);}
+  return Math.min(want,15);}
+let tileEls=new Map(),tileRaf=0,tileOk=0,tileBad=0,tileWarned=false;
+function scheduleTiles(){if(!tileRaf)tileRaf=requestAnimationFrame(()=>{tileRaf=0;renderTiles();});}
+function renderTiles(){const g=$('#gImg'),L=S.live;$('#attr').style.display=isLive()&&S.layers.img&&mode!=='final'?'':'none';
+  if(L)$('#attr').textContent=LIVE_SRC[L.src||'esri'].attr;
+  if(!g.dataset.live){g.innerHTML='';tileEls.clear();g.dataset.live=1;}
+  if(!isLive()){if(tileEls.size){g.innerHTML='';tileEls.clear();}return;}
+  g.setAttribute('opacity',mode==='sat'?1:(L.op??1));
+  const r=svg.getBoundingClientRect(),wx0=-view.x/view.k,wy0=-view.y/view.k,wx1=(r.width-view.x)/view.k,wy1=(r.height-view.y)/view.k,src=LIVE_SRC[L.src||'esri'];
+  let tz=Math.max(3,Math.min(L.maxZ||20,Math.ceil(L.z+Math.log2(view.k)-.25)));
+  if(tz>=13)tz=Math.max(12,availZ(tz,(wx0+wx1)/2,(wy0+wy1)/2));
+  const want=new Map();
+  const add=(z,under)=>{const s=TS*2**(L.z-z),n=2**z,i0=Math.floor((wx0+L.ox)/s),i1=Math.floor((wx1+L.ox)/s),j0=Math.max(0,Math.floor((wy0+L.oy)/s)),j1=Math.min(n-1,Math.floor((wy1+L.oy)/s));
+    if((i1-i0+1)*(j1-j0+1)>220)return false;
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const xi=((i%n)+n)%n,k=z+'/'+xi+'/'+j;want.set(k,{z,x:i*s-L.ox,y:j*s-L.oy,s,url:src.url(z,xi,j),under});}return true;};
+  while(tz>3&&!add(tz,false))tz--;
+  if(tz-3>=3)add(tz-3,true); // camada de baixo, mais leve, aparece enquanto as finas carregam
+  for(const [k,el] of tileEls)if(!want.has(k)){el.remove();tileEls.delete(k);}
+  const ns='http://www.w3.org/2000/svg',ord=[...want.entries()].sort((a,b)=>a[1].z-b[1].z);
+  for(const [k,t] of ord){if(tileEls.has(k))continue;const el=document.createElementNS(ns,'image');
+    el.setAttribute('href',t.url);el.setAttribute('x',t.x);el.setAttribute('y',t.y);el.setAttribute('width',t.s*1.004);el.setAttribute('height',t.s*1.004);el.setAttribute('preserveAspectRatio','none');
+    el.addEventListener('load',()=>{tileOk++;$('#liveMsg').hidden=true;});el.addEventListener('error',()=>{tileBad++;if(!tileOk&&tileBad>=4)$('#liveMsg').hidden=false;});
+    tileEls.set(k,el);}
+  // ordem: zoom menor embaixo
+  const frag=document.createDocumentFragment();for(const [k] of ord)frag.appendChild(tileEls.get(k));g.appendChild(frag);
+}
+function liveProps(){const L=S.live,on=isLive();
+  return `<p class="mute" style="margin-top:0"><b style="color:var(--ink)">🛰️ Satélite ao vivo</b></p>
+  <p class="mute" style="margin-top:-4px">${on?'Tudo o que você desenhar já sai com a localização exata.':'Primeiro, ache a sua cidade:'}</p>`+
+  field('Procurar cidade, bairro ou rua',`<div class="row2"><input type="text" id="lQ" placeholder="Ex.: Botumirim, MG" spellcheck="false" autocomplete="off" enterkeyhint="search" style="flex:1"><button id="lQB" class="${on?'':'ok'}">Procurar</button></div>`)+
+  `<div id="lRes"></div><div class="row2" style="margin-bottom:8px"><button id="lGeo">📍 Usar minha localização</button></div>
+  <details><summary>Ir por coordenada (latitude, longitude)</summary>`+field('Cole a coordenada',`<div class="row2"><input type="text" id="lGo" placeholder="-16.858, -43.009" spellcheck="false" autocomplete="off" style="font-family:ui-monospace,monospace;flex:1"><button id="lGoB">Ir</button></div>`)+`</details>
+  <details><summary>Mais ajustes do satélite</summary>`+
+  field(`Transparência da foto: <b id="lOv">${Math.round((L.op??1)*100)}%</b>`,`<input type="range" id="lO" min="0" max="1" step=".05" value="${L.op??1}">`)+
+  field(`Zoom máximo da foto: <b id="lZv">${L.maxZ||20}</b>`,`<input type="range" id="lZ" min="14" max="20" value="${L.maxZ||20}">`)+
+  `<p class="mute" style="font-size:12px">O app descobre sozinho até onde existe foto em cada lugar e, passando disso, amplia a melhor foto. Se ainda aparecer "not available", baixe este limite.</p></details>`;}
+let liveRes=[],liveT=0;
+function liveGo(v,bb){const L=S.live;snapshot();if(L.ox==null){const p=mercPx(v.lat,v.lon,L.z);L.ox=Math.round(p.x);L.oy=Math.round(p.y);}
+  const r=svg.getBoundingClientRect();
+  if(bb){const a=liveXY(+bb[0],+bb[2]),b=liveXY(+bb[1],+bb[3]);fitTo([a,b],3);}
+  else{const q=liveXY(v.lat,v.lon);view.k=Math.max(view.k,1.5);view.x=r.width/2-q.x*view.k;view.y=r.height/2-q.y*view.k;setView();}
+  renderImg();renderProps();save();document.body.classList.remove('panel');
+  toast(touchUI()?'Pronto! Para desenhar uma rua, toque em "Rua" na barra de ferramentas.':'Pronto! Para desenhar uma rua, escolha "Rua" na barra da esquerda.',null,5000);
+  clearTimeout(liveT);liveT=setTimeout(()=>{if(isLive()&&!tileOk)$('#liveMsg').hidden=false;},9000);}
+async function liveSearch(q){q=q.trim();if(!q)return;const v=parseLL(q);
+  if(v&&/^[-+\d\s.,;°'"′″NSLOEWnsloew]+$/.test(q)){liveGo(v);return;}
+  const box=$('#lRes');box.innerHTML='<p class="mute">Procurando…</p>';
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`);const j=await r.json();
+    if(!Array.isArray(j)||!j.length){box.innerHTML='<p class="mute">Não achei. Tente escrever a cidade e o estado, por exemplo: Botumirim, MG.</p>';return;}
+    liveRes=j;box.innerHTML='<p class="mute" style="margin:0 0 6px">Toque no lugar certo:</p>'+j.map((o,i)=>`<button class="res" data-ri="${i}">${esc(o.display_name)}</button>`).join('');}
+  catch{box.innerHTML='<p class="mute">Não consegui procurar agora. Confira a internet. Se o app estiver aberto dentro do Claude, abra o arquivo baixado no navegador.</p>';}}
+function liveLocate(){if(!navigator.geolocation){toast('Este aparelho não informa a localização. Procure a cidade pelo nome.',null,5000);return;}
+  toast('Procurando sua localização…',null,8000);
+  navigator.geolocation.getCurrentPosition(p=>{view.k=Math.max(view.k,3);liveGo({lat:p.coords.latitude,lon:p.coords.longitude});},
+    e=>toast(e.code===1?'A localização está bloqueada. Permita no navegador, ou procure a cidade pelo nome.':'Não consegui achar sua localização. Procure a cidade pelo nome.',null,6000),{enableHighAccuracy:true,timeout:15000});}
+function startLive(){snapshot();S=blank();S.live={z:17,ox:null,oy:null,maxZ:20,op:1,src:'esri'};sel={k:'img'};draw=[];view={x:0,y:0,k:1};setMode('sat');setTool('select');all();save();
+  document.body.classList.remove('menu');document.body.classList.add('panel');setTimeout(()=>$('#lQ')?.focus(),80);
+  if(window.claude||/claude|anthropic/.test(location.hostname))toast('Atenção: dentro do Claude a foto de satélite não carrega. Use o arquivo baixado no navegador.',null,7000);}
+function renderImg(){
+  const g=$('#gImg'),im=S.img;
+  if(S.live){g.style.display=(S.layers.img&&mode!=='final')?'':'none';renderTiles();return;}
+  if(g.dataset.live){delete g.dataset.live;tileEls.clear();g.innerHTML='';}$('#attr').style.display='none';g.removeAttribute('opacity');
+  g.style.display=(S.layers.img&&mode!=='final'&&im)?'':'none';
+  if(!im){g.innerHTML='';return;}
+  g.innerHTML=`<image href="${im.src}" x="${im.x}" y="${im.y}" width="${im.w}" height="${im.h}" opacity="${im.op}" transform="rotate(${im.rot||0} ${im.x+im.w/2} ${im.y+im.h/2})" preserveAspectRatio="none" data-k="img" style="cursor:${im.locked?'default':'move'}"/>`;
+}
+function renderMap(){
+  $('#gMap').style.display=mode==='sat'?'none':'';
+  $('#gMap').style.opacity=mode==='over'?.92:1;
+  // bairros
+  $('#gHood').style.display=S.layers.hood?'':'none';
+  $('#gHood').innerHTML=S.hoods.map(h=>{const c=centroid(h.pts);const d='M'+h.pts.map(p=>f(p.x)+' '+f(p.y)).join('L')+'Z';
+    return `<path d="${d}" fill="${esc(h.color)}" fill-opacity=".28" stroke="${esc(h.color)}" stroke-width="${3/1}" stroke-dasharray="10 6" data-k="h" data-id="${h.id}"/>`+
+''}).join('');
+  $('#gHname').style.display=S.layers.hood&&S.layers.label?'':'none';
+  $('#gHname').innerHTML=S.hoods.map(h=>{const c=centroid(h.pts);return `<text class="hname" x="${f(c.x)}" y="${f(c.y)}" fill="${esc(h.color)}">${esc(h.name)}</text>`;}).join('');
+  // quarteirões
+  $('#gBlock').style.display=S.layers.block?'':'none';
+  $('#gBlock').innerHTML=S.blocks.map(b=>{const c=centroid(b.pts),h=hoodOf(c);const d='M'+b.pts.map(p=>p.x+' '+p.y).join('L')+'Z';
+    return `<path d="${d}" fill="${h?esc(h.color):'#d9cdb4'}" fill-opacity="${h?.45:.55}" stroke="none" data-k="b" data-id="${b.id}" style="cursor:pointer"/>`;}).join('');
+  $('#gNum').style.display=S.layers.num&&S.layers.block?'':'none';
+  $('#gNum').innerHTML=S.blocks.filter(b=>b.num!=null&&b.num!=='').map(b=>{const c=centroid(b.pts);return `<text class="num" x="${f(c.x)}" y="${f(c.y)}">${esc(b.num)}</text>`;}).join('');
+  // ruas
+  $('#gStreet').style.display=S.layers.street?'':'none';
+  let cas='',top='',defs='',lbl='';
+  // pontas: livres = arredondadas; encostando no meio de outra rua = cortadas no eixo (sem caroço);
+  // encontro só de pontas (esquina/continuação) = arredondadas no tamanho da rua mais fina
+  const at={};S.streets.forEach(s=>s.nodes.forEach((n,i)=>{(at[n]??=[]).push({s,end:i===0||i===s.nodes.length-1});}));
+  const capR=(s,n)=>endStyle(s,n,at).r;
+  let med='',par='';
+  for(const s of S.streets){
+    const pts=streetPts(s),d=sPath(s);if(!d)continue;const ty=s.type||'rua';
+    {
+    const cw=ty==='travessa'?2:ty==='avenida'?4:3;
+    if(ty==='ponte'){ // ponte no nível da rua: muretas nas laterais + asas nas pontas
+      const hw=(s.w+cw)/2+3.5;
+      par+=`<path d="${d}" fill="none" stroke="#3b3f47" stroke-width="${f(hw*2+2)}" stroke-linejoin="round"/>`+
+           `<path d="${d}" fill="none" stroke="#e4dfd3" stroke-width="${f(hw*2-2)}" stroke-linejoin="round"/>`;
+      const blen=polyLen(polyOf(s));
+      for(const n of [s.nodes[0],s.nodes[s.nodes.length-1]]){const N=P(n),dv=endDir(s,n),nx=-dv.y,ny=dv.x,L=Math.max(1.5,Math.min(Math.max(5,s.w*.7),blen*.3,s.w*.6));
+        for(const sg of [1,-1]){const cx=N.x+nx*hw*sg,cy=N.y+ny*hw*sg;
+          par+=`<path d="M${f(cx)} ${f(cy)}L${f(cx+(nx*sg-dv.x)*L)} ${f(cy+(ny*sg-dv.y)*L)}" stroke="#3b3f47" stroke-width="2" stroke-linecap="round" fill="none"/>`;}}
+    }
+    let dd=d;const n0=s.nodes[0],n1=s.nodes[s.nodes.length-1],t0=taperFor(s,n0,at),t1=taperFor(s,n1,at);
+    if(t0||t1){
+      const pl=polyOf(s),len=polyLen(pl);let a=t0?.L||0,b=t1?.L||0;
+      if(a+b>len*.8){const k=len*.8/(a+b);a*=k;b*=k;}
+      const tp=trimPoly(pl,a,b),ov=trimPoly(pl,Math.max(0,a-1.5),Math.max(0,b-1.5));dd='M'+ov.map(q=>f(q.x)+' '+f(q.y)).join('L');
+      for(const [tf,T,n] of [[t0,tp[0],n0],[t1,tp[tp.length-1],n1]]){if(!tf)continue;const N=P(n);
+        cas+=`<polygon points="${quad(T,N,s.w+cw,tf.wt+cw)}" fill="#23262d"/>`;
+        top+=`<polygon points="${quad(T,N,s.w,tf.wt)}" fill="${esc(s.color)}" data-k="s" data-id="${s.id}" style="cursor:pointer"/>`;}
+    }
+    cas+=`<path class="st-case" d="${dd}" stroke-width="${s.w+cw}"/>`;
+    top+=`<path class="st" d="${dd}" stroke="${esc(s.color)}" stroke-width="${s.w}" data-k="s" data-id="${s.id}"/>`;
+    if(ty==='canteiro')med+=medianPaths(s,at);
+    if(ty==='travessa')top+=`<path d="${d}" fill="none" stroke="#b9b2a3" stroke-width="1" stroke-dasharray="4 4" pointer-events="none"/>`;
+    }
+    for(const n of new Set([s.nodes[0],s.nodes[s.nodes.length-1]])){const r=capR(s,n),q=P(n);if(!r)continue;
+      cas+=`<circle cx="${q.x}" cy="${q.y}" r="${f(r+1.5)}" fill="#23262d"/>`;
+      top+=`<circle cx="${q.x}" cy="${q.y}" r="${f(r)}" fill="${esc(s.color)}" data-k="s" data-id="${s.id}" style="cursor:pointer"/>`;}
+  }
+  streetGroups().forEach((g,gi)=>{
+    const name=(g[0].name||'').trim();if(!name)return;
+    let ch=chainOf(g);if(!ch){const L=g.map(s=>polyLen(polyOf(s)));ch=[{s:g[L.indexOf(Math.max(...L))],rev:false}];}
+    let pl=chainPoly(ch);if(pl.length<2)return;
+    // largura no meio do nome (onde o texto fica centrado)
+    const segL=ch.map(c=>polyLen(polyOf(c.s))),tot=segL.reduce((a,b)=>a+b,0);let acc=0,wm=ch[0].s.w;
+    for(let i=0;i<ch.length;i++){acc+=segL[i];if(acc>=tot/2){wm=ch[i].s.w;break;}}
+    if(pl[0].x>pl[pl.length-1].x)pl=pl.slice().reverse();
+    defs+=`<path id="lp_g${gi}" d="M${pl.map(q=>f(q.x)+' '+f(q.y)).join('L')}"/>`;
+    lbl+=`<text class="lbl" dy="${-(wm/2+3)}"><textPath href="#lp_g${gi}" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`;
+  });
+  // hidrografia: linhas azuis suaves, nome em itálico seguindo a água
+  let wh='';const wv=S.layers.water!==false;
+  for(const w of (S.waters||[])){if(w.pts.length<2)continue;const d=pathD(w.pts,true),rio=w.kind==='rio';
+    if(rio)wh+=`<path d="${d}" fill="none" stroke="#3a78c2" stroke-width="${w.w+2.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    wh+=`<path d="${d}" fill="none" stroke="${esc(w.color)}" stroke-width="${w.w}" stroke-linecap="round" stroke-linejoin="round" data-k="w" data-id="${w.id}" style="cursor:pointer"/>`;
+    if(w.name&&S.layers.label){const pl=w.pts[0].x>w.pts[w.pts.length-1].x?w.pts.slice().reverse():w.pts;
+      defs+=`<path id="lw_${w.id}" d="${pathD(pl,true)}"/>`;
+      lbl+=`<text class="wlbl" dy="${-(w.w/2+3)}"><textPath href="#lw_${w.id}" startOffset="50%" text-anchor="middle">${esc(w.name)}</textPath></text>`;}}
+  $('#gWater').style.display=wv?'':'none';$('#gWater').innerHTML=wh;
+  $('#gStreet').innerHTML=par+cas+top+med;$('#defs').innerHTML=defs;
+  $('#gLabel').style.display=S.layers.label&&S.layers.street?'':'none';$('#gLabel').innerHTML=lbl;
+  $('#fSt').textContent=S.streets.length;$('#fBl').textContent=S.blocks.length;$('#fHo').textContent=S.hoods.length;
+}
+function renderEdit(){
+  const k=view.k;let h='';
+  if(sel?.k==='s'){const s=S.streets.find(o=>o.id===sel.id);if(s)for(const o of groupOf(s))h+=`<path class="st-sel" d="${sPath(o)}" stroke-width="${o.w+8}" opacity="${o===s?.45:.25}" pointer-events="none"/>`;}
+  if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(b){h+=`<path d="M${b.pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="none" stroke="#a98bff" stroke-width="${3/k}" pointer-events="none"/>`;
+    if(b.manual&&tool==='select')h+=b.pts.map((p,i)=>`<circle class="nd" cx="${p.x}" cy="${p.y}" r="${4*(penMode?1.7:1)/k}" stroke-width="${2/k}" data-k="bp" data-id="${b.id}" data-i="${i}"/>`).join('');}}
+  if(sel?.k==='w'){const w=(S.waters||[]).find(o=>o.id===sel.id);if(w)h+=`<path d="${pathD(w.pts,true)}" fill="none" stroke="#a98bff" stroke-width="${w.w+8}" stroke-linecap="round" opacity=".35" pointer-events="none"/>`+
+    w.pts.map((p,i)=>`<circle class="nd" cx="${p.x}" cy="${p.y}" r="${6*(penMode?1.7:1)/k}" stroke-width="${2/k}" data-k="wp" data-id="${w.id}" data-i="${i}"/>`).join('');}
+  if(sel?.k==='h'){const o=S.hoods.find(o=>o.id===sel.id);if(o)h+=`<path d="M${o.pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="none" stroke="#a98bff" stroke-width="${3/k}" pointer-events="none"/>`+
+    o.pts.map((p,i)=>`<circle class="nd" cx="${p.x}" cy="${p.y}" r="${6/k}" stroke-width="${2/k}" data-k="hp" data-id="${o.id}" data-i="${i}"/>`).join('');}
+  // área de toque generosa nas ruas (dedo não precisa acertar a linha fina)
+  if(tool==='select'||tool==='erase'){const hw=(touchUI()?30:14)/k;for(const s of S.streets)h+=`<path d="${sPath(s)}" fill="none" stroke="transparent" stroke-width="${Math.max(s.w,hw)}" stroke-linecap="round" pointer-events="stroke" data-k="s" data-id="${s.id}"/>`;}
+  // nós
+  if(tool==='select'||tool==='street'){
+    const cnt={};S.streets.forEach(s=>s.nodes.forEach(n=>cnt[n]=(cnt[n]||0)+1));
+    const show=sel?.k==='s'?new Set(S.streets.find(o=>o.id===sel.id)?.nodes||[]):null;
+    for(const id in S.nodes){const n=S.nodes[id],j=(cnt[id]||0)>1||isEnd(id);
+      if(!show&&!j&&k<1.2)continue;
+      h+=`<circle class="nd${sel?.k==='n'&&sel.id===id?' x':''}" cx="${n.x}" cy="${n.y}" r="${(show&&show.has(id)?6:4)*(penMode?1.7:1)/k}" stroke-width="${2/k}" data-k="n" data-id="${id}"/>`;}
+  }
+  // traçado em construção
+  if(draw.length){
+    const last=draw[draw.length-1];
+    if(tool==='street'||tool==='water'){
+      if(draw.length>1)h+=`<path d="${pathD(draw,tool==='water'||S.def.smooth)}" fill="none" stroke="#a98bff" stroke-width="${3/k}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+      if(hover)h+=`<path d="M${last.x} ${last.y}L${hover.x} ${hover.y}" fill="none" stroke="#a98bff" stroke-width="${1.5/k}" stroke-dasharray="${6/k} ${4/k}" pointer-events="none"/>`;
+    }else{const pts=[...draw,...(hover?[hover]:[])];
+      h+=`<path d="M${pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="#a98bff33" stroke="#a98bff" stroke-width="${2/k}" pointer-events="none"/>`;}
+    h+=draw.filter(p=>!p.fill).map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${5/k}" fill="#fff" stroke="#7c5cff" stroke-width="${2/k}" pointer-events="none"/>`).join('');
+  }
+  if(hover&&(isDraw())&&hover.snap)h+=`<circle cx="${hover.x}" cy="${hover.y}" r="${9/k}" fill="none" stroke="#7cffb2" stroke-width="${2.5/k}" pointer-events="none"/>`;
+  if(tool==='geo'||sel?.k==='g')h+=geoMarks(k);
+  if(tool==='geo'&&pending&&hover)h+=`<circle cx="${hover.x}" cy="${hover.y}" r="${3/k}" fill="#ffd166" pointer-events="none"/>`;
+  $('#gEdit').innerHTML=h;
+  updActbar?.();
+}
+/* ---------- conexões entre vias ----------
+   Para cada ponta de via num nó decide: r = raio da ponta arredondada (0 = corte reto no eixo)
+   e taper = afunilamento até a largura da outra via.
+   Modos por nó: auto | taper (afunilar) | round (esquina arredondada) | t (em T, reto) */
+const JOINS={auto:'Automático',taper:'Afunilar',round:'Esquina arredondada',t:'Em T (reto)'};
+function endDir(s,n){
+  const segs=sCurve(s);if(!segs.length)return{x:1,y:0};
+  const first=s.nodes[0]===n,q=first?bez(segs[0],.2):bez(segs[segs.length-1],.8),p=P(n);
+  const dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1;return{x:dx/l,y:dy/l};
+}
+const mkTaper=(s,wt)=>s.w-wt>=1?{wt,L:Math.max(6,(s.w-wt)*2.5)}:null;
+function endStyle(s,n,at){
+  const ty=s.type||'rua',o=(at[n]||[]).filter(x=>x.s!==s);
+  if(!o.length)return{r:s.w/2};
+  if(s.nodes[0]===s.nodes[s.nodes.length-1])return{r:0};
+  const mode=(S.joins&&S.joins[n])||'auto';
+  if(mode==='round')return{r:s.w/2};
+  if(mode==='t')return{r:0};
+  if(o.some(x=>!x.end))return{r:0};                       // outra via passa direto: T
+  if(mode==='taper'){const wt=Math.max(...o.map(x=>x.s.w)),tp=mkTaper(s,wt);return{r:Math.min(s.w,wt)/2,taper:tp};}
+  // automático: procura o par de vias mais alinhado (uma continua a outra)
+  const all=[s,...o.map(x=>x.s)],dirs=all.map(v=>endDir(v,n));let bi=-1,bj=-1,bc=1;
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const c=dirs[i].x*dirs[j].x+dirs[i].y*dirs[j].y;if(c<bc){bc=c;bi=i;bj=j;}}
+  const straight=bc<-0.8;                                   // ~145° ou mais: continuação
+  if(straight){
+    if(bi!==0&&bj!==0)return{r:0};                          // esta via chega de lado: T
+    const other=all[bi===0?bj:bi];
+    const tp=mkTaper(s,other.w);return tp?{r:other.w/2,taper:tp}:{r:s.w/2};
+  }
+  return{r:s.w/2};                                          // esquina: arredondada na própria largura
+}
+const taperFor=(s,n,at)=>endStyle(s,n,at).taper||null;
+function polyOf(s){const segs=sCurve(s),out=[{...P(s.nodes[0])}];
+  segs.forEach(sg=>{const L=Math.hypot(sg[3].x-sg[0].x,sg[3].y-sg[0].y),N=sg[1]===sg[0]?1:Math.max(4,Math.ceil(L/4));for(let k=1;k<=N;k++)out.push(bez(sg,k/N));});return out;}
+const polyLen=pl=>pl.reduce((a,q,i)=>i?a+Math.hypot(q.x-pl[i-1].x,q.y-pl[i-1].y):0,0);
+function cutStart(pl,a){if(a<=0)return pl;let acc=0;
+  for(let i=1;i<pl.length;i++){const p=pl[i-1],q=pl[i],d=Math.hypot(q.x-p.x,q.y-p.y);
+    if(acc+d>=a){const t=(a-acc)/d;return [{x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t},...pl.slice(i)];}acc+=d;}
+  return [pl[pl.length-1]];}
+const trimPoly=(pl,a,b)=>cutStart(cutStart(pl,a).slice().reverse(),b).slice().reverse();
+function quad(T,N,w1,w2){const dx=N.x-T.x,dy=N.y-T.y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;
+  return [[T.x+nx*w1/2,T.y+ny*w1/2],[N.x+nx*w2/2,N.y+ny*w2/2],[N.x-nx*w2/2,N.y-ny*w2/2],[T.x-nx*w1/2,T.y-ny*w1/2]].map(q=>f(q[0])+','+f(q[1])).join(' ');}
+function medianPaths(s,at){
+  const pts=streetPts(s),segs=sCurve(s),mw=Math.max(1.5,s.w*.28);
+  // raio de corte em volta de cada cruzamento: metade da rua mais larga que cruza ali + folga
+  const cut=s.nodes.map(n=>{const o=(at[n]||[]).filter(x=>x.s!==s);return o.length?Math.max(...o.map(x=>x.s.w))/2+mw+2:0;});
+  [0,s.nodes.length-1].forEach(i=>{const tf=taperFor(s,s.nodes[i],at);if(tf)cut[i]=Math.max(cut[i],tf.L+mw+2);});
+  const runs=[];let cur=[];
+  segs.forEach((sg,i)=>{
+    const L=Math.hypot(sg[3].x-sg[0].x,sg[3].y-sg[0].y),N=Math.max(4,Math.ceil(L/5));
+    for(let k=(i?1:0);k<=N;k++){const q=bez(sg,k/N);
+      const a=P(s.nodes[i]),b=P(s.nodes[i+1]);
+      const out=(cut[i]&&Math.hypot(q.x-a.x,q.y-a.y)<cut[i])||(cut[i+1]&&Math.hypot(q.x-b.x,q.y-b.y)<cut[i+1]);
+      if(out){if(cur.length>1)runs.push(cur);cur=[];}else cur.push(q);}
+  });
+  if(cur.length>1)runs.push(cur);
+  // pontas livres: canteiro para um pouco antes do fim da rua
+  return runs.map(r=>`<path d="M${r.map(q=>f(q.x)+' '+f(q.y)).join('L')}" fill="none" stroke="${MED}" stroke-width="${f(mw)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`).join('');
+}
+function isEnd(id){return S.streets.some(s=>s.nodes[0]===id||s.nodes[s.nodes.length-1]===id);}
+
+/* ---------- ferramentas ---------- */
+let hintT=null;
+const TOOLS=[
+ {id:'select',k:'V',name:'Selecionar / mover',ic:'<path d="M5 3l14 8-6 1.5L10 19z"/>',lb:'Editar',hd:'Toque numa rua, quarteirão ou bairro para mudar nome, número ou cor. Arraste as bolinhas para ajustar.',hint:'Toque numa rua, quarteirão ou bairro para mudar o nome, o número ou a cor (em Opções). Arraste as bolinhas para ajustar. Arraste o fundo para mover o mapa.'},
+ {id:'street',k:'R',name:'Traçado de ruas',ic:'<path d="M3 18l6-9 6 5 6-9"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="14" r="1.5"/>',lb:'Rua',hd:'Desenha as ruas, ponto por ponto.',hint:'Toque ponto por ponto ao longo da rua. Ao terminar, toque em Concluir. Errou um ponto? Toque em Desfazer ponto.'},
+ {id:'hood',k:'N',name:'Bairros',ic:'<path d="M4 7l7-4 9 5-2 11-12 1z"/>',lb:'Bairro',hd:'Contorna um bairro e dá nome e cor.',hint:'Toque nos cantos do bairro, contornando ele. Para terminar, toque no primeiro ponto ou em Concluir.'},
+ {id:'number',k:'Q',name:'Numerar quarteirões',ic:'<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>',lb:'Numerar',hd:'Dá número aos quarteirões, um por um.',hint:'Toque em cada quarteirão, na ordem que quiser: cada um recebe o próximo número. Para corrigir um número, use Editar.'},
+ {id:'block',k:'K',name:'Quarteirão manual',ic:'<path d="M4 5h16v14H4z" stroke-dasharray="3 2"/><path d="M9 12h6M12 9v6"/>',lb:'Quadra',hd:'Desenha um quarteirão que não fecha com ruas.',hint:'Para quarteirão que não fecha com ruas. Toque nos cantos; entre dois pontos na mesma rua, o contorno segue a rua sozinho. Termine no primeiro ponto ou em Concluir.'},
+ {id:'water',k:'W',name:'Hidrografia (córregos e rios)',ic:'<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/>',lb:'Córrego',hd:'Desenha córregos e rios.',hint:'Toque ao longo do córrego ou rio. Ao terminar, toque em Concluir.'},
+ {id:'geo',k:'G',name:'Coordenadas (pontos de controle)',ic:'<path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',lb:'Local',hd:'Mostra a latitude e longitude de um ponto.',hint:'Toque num ponto que você conhece na foto e cole a coordenada dele em Opções.'},
+ {id:'pan',k:'H',name:'Mover vista',ic:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',lb:'Arrastar',hd:'Só move o mapa, sem mexer em nada.',hint:'Arraste para mover o mapa. Dois dedos (ou a rodinha do mouse) aproximam e afastam.'},
+ {id:'erase',k:'E',name:'Apagar',ic:'<path d="M6 6l12 12M18 6L6 18"/>',lb:'Apagar',hd:'Apaga o que você tocar.',hint:'Toque no que quer apagar. Apagou errado? Toque em Desfazer no aviso que aparece.'},
+];
+$('#tools').innerHTML=TOOLS.map(t=>`<button data-t="${t.id}" title="${t.name} (${t.k})"><svg viewBox="0 0 24 24">${t.ic}</svg><span class="tl">${t.lb}</span><kbd>${t.k}</kbd></button>`).join('');
+function touchUI(){return matchMedia('(pointer:coarse)').matches;}
+const forMouse=x=>touchUI()?x:x.replace(/\bToque\b/g,'Clique').replace(/\btoque\b/g,'clique').replace(/Dois dedos \(ou a rodinha do mouse\)/,'A rodinha do mouse');
+function setTool(t){if(draw.length&&t!==tool)finishDraw();tool=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  const T=TOOLS.find(o=>o.id===t);$('#fTool').textContent=T.name;clearTimeout(hintT);$('#hint').classList.remove('gone');if(matchMedia('(max-width:700px),(max-height:520px)').matches)hintT=setTimeout(()=>$('#hint').classList.add('gone'),4000);
+  $('#hint').textContent=forMouse(t==='geo'&&isLive()?'Toque em qualquer lugar para ver a coordenada (latitude e longitude).':T.hint)+(penMode&&['street','hood','water','block'].includes(t)?' Modo S Pen: encoste a caneta, ajuste com a lupa e levante para marcar. Dedo arrasta; dois dedos dão zoom.':'');svg.style.cursor=t==='pan'?'grab':t==='select'?'default':'crosshair';renderEdit();renderProps();}
+$('#tools').onclick=e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t);};
+
+function finishDraw(){
+  if(tool==='street'&&draw.length>=2){
+    snapshot();const ids=[];for(const p of draw){const id=resolvePoint(p);if(ids[ids.length-1]!==id)ids.push(id);}
+    if(ids.length>=2){const s={id:nid('s'),name:'',nodes:ids,w:S.def.w,color:S.def.color,smooth:S.def.smooth,type:S.def.type||'rua'};S.streets.push(s);sel={k:'s',id:s.id};
+      if(autoX()){const n=autoCross([s]);if(n)toast(n===1?'1 cruzamento criado':n+' cruzamentos criados');}}
+    draw=[];all();save();setTimeout(()=>$('#pName')?.focus(),0);return;
+  }
+  if(tool==='hood'&&draw.length>=3){snapshot();const h={id:nid('h'),name:'Bairro '+(S.hoods.length+1),color:HOOD_COLORS[S.hoods.length%HOOD_COLORS.length],pts:draw.map(p=>({x:f(p.x),y:f(p.y)}))};
+    S.hoods.push(h);sel={k:'h',id:h.id};draw=[];all();save();setTimeout(()=>$('#pName')?.focus(),0);return;}
+  if(tool==='block'&&draw.length>=3){snapshot();const f0=draw[0],fl=draw[draw.length-1];let pts=[...draw];
+    if((f0.node||f0.seg)&&(fl.node||fl.seg))pts.push(...followStreet(fl,f0)); // fecha seguindo a rua, se der
+    const b={id:nid('b'),num:null,manual:true,pts:pts.map(p=>({x:f(p.x),y:f(p.y)}))};if(area(b.pts)<0)b.pts.reverse();b.c=centroid(b.pts);
+    S.blocks.push(b);sel={k:'b',id:b.id};draw=[];all();save();setTimeout(()=>$('#pNum')?.focus(),0);toast('Quarteirão criado: digite o número');return;}
+  if(tool==='water'&&draw.length>=2){snapshot();const D=S.def.water||{kind:'corrego',w:4},T=WATER[D.kind]||WATER.corrego;
+    const w={id:nid('w'),name:'',kind:D.kind,w:D.w||T.w,color:T.color,pts:draw.map(p=>({x:f(p.x),y:f(p.y)}))};
+    S.waters.push(w);sel={k:'w',id:w.id};draw=[];all();save();setTimeout(()=>$('#pName')?.focus(),0);return;}
+  draw=[];renderEdit();
+}
+
+/* ---------- ponteiro ---------- */
+const toWorld=e=>{const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left-view.x)/view.k,y:(e.clientY-r.top-view.y)/view.k};};
+let space=false,pointers=new Map(),pinch=null,pending=null;
+let snapMul=1,penMode=false;
+const mulFor=e=>e.pointerType==='touch'?1.8:e.pointerType==='pen'?1.3:1;
+function waterSnap(p){const r=(S.def.snapR||12)*snapMul/view.k;let b=null;
+  for(const w of S.waters||[])for(const q of w.pts){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<r&&(!b||d<b.d))b={x:q.x,y:q.y,d,snap:1};}return b;}
+const isDraw=()=>tool==='street'||tool==='hood'||tool==='water'||tool==='block';
+// posições (índice + fração) de um ponto encaixado ao longo de cada rua
+function streetPos(q){const out=[];
+  if(q.node)S.streets.forEach(s=>s.nodes.forEach((n,i)=>{if(n===q.node)out.push({s,u:i});}));
+  else if(q.seg){const s=S.streets.find(o=>o.id===q.seg.s);if(s){const i=q.seg.i,t=segProj(q,P(s.nodes[i]),P(s.nodes[i+1])).t;out.push({s,u:i+t});}}
+  return out;}
+// quarteirão manual: entre dois cliques na mesma rua, o contorno segue a curva da rua
+function followStreet(a,b){let best=null;
+  for(const A of streetPos(a))for(const B of streetPos(b))if(A.s===B.s&&Math.abs(A.u-B.u)>1e-6&&(!best||Math.abs(A.u-B.u)<Math.abs(best.A.u-best.B.u)))best={A,B};
+  if(!best)return [];const s=best.A.s,segs=sCurve(s),u0=best.A.u,u1=best.B.u,out=[];
+  const steps=Math.max(2,Math.ceil(Math.abs(u1-u0)*12));
+  for(let k=1;k<steps;k++){const u=u0+(u1-u0)*k/steps,i=Math.min(segs.length-1,Math.floor(u)),q=bez(segs[i],u-i);out.push({x:f(q.x),y:f(q.y),fill:1});}
+  return out;}
+function snapPoint(p,e){let q={x:p.x,y:p.y};if(snap&&!e.altKey&&tool!=='geo'){const s=tool==='water'?waterSnap(p):findSnap(p);if(s)q={...s,snap:1};}return q;}
+function addPoint(q){
+  const last=draw[draw.length-1];
+  if(last&&Math.hypot(last.x-q.x,last.y-q.y)<3/view.k){finishDraw();return;}
+  if((tool==='hood'||tool==='block')&&draw.length>=3&&Math.hypot(draw[0].x-q.x,draw[0].y-q.y)<(S.def.snapR||12)*snapMul/view.k){finishDraw();return;}
+  if(tool==='hood'||tool==='water')q={x:q.x,y:q.y};
+  if(tool==='block'&&last&&(q.node||q.seg)&&(last.node||last.seg))draw.push(...followStreet(last,q));
+  const {snap:_s,d:_d,...pt}=q;draw.push(pt);hover=null;renderEdit();
+}
+const loupe=$('#loupe'),LZ=150,LM=2.5;
+function showLoupe(e){
+  const r=$('#stage').getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
+  let top=sy-LZ-60;if(top<4)top=sy+50;let left=sx-LZ/2;left=Math.max(4,Math.min(r.width-LZ-4,left));
+  loupe.style.left=left+'px';loupe.style.top=top+'px';loupe.style.display='block';
+  $('#loupeG').setAttribute('transform',`translate(${LZ/2} ${LZ/2}) scale(${LM}) translate(${-sx} ${-sy})`);
+}
+const hideLoupe=()=>{loupe.style.display='none';};
+svg.addEventListener('contextmenu',e=>{e.preventDefault();if(draw.length)finishDraw();});
+svg.addEventListener('dblclick',e=>{if(draw.length){draw.pop();finishDraw();}});
+svg.addEventListener('pointerdown',e=>{
+  try{svg.setPointerCapture(e.pointerId);}catch{}pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){const [a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k,vx:view.x,vy:view.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};drag=null;pending=null;hideLoupe();renderEdit();return;}
+  if(e.button===2)return;
+  snapMul=mulFor(e);
+  if(e.pointerType==='pen'&&!penMode&&!penHinted){penHinted=true;toast('S Pen detectada: ative o Modo S Pen (P) para o dedo só navegar');}
+  const p=toWorld(e),t=e.target,k=t.dataset?.k,id=t.dataset?.id;
+  if(e.button===1||space||tool==='pan'||(penMode&&e.pointerType==='touch')){drag={pan:1,sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};return;}
+  if(isDraw()){
+    if(e.pointerType==='mouse'){addPoint(snapPoint(p,e));return;}
+    // caneta/dedo: mira com lupa enquanto encosta, o ponto entra ao levantar
+    pending={id:e.pointerId};hover=snapPoint(p,e);renderEdit();showLoupe(e);return;
+  }
+  if(tool==='geo'){
+    if(k==='gp'){sel={k:'g',id};snapshot();drag={gp:id};renderEdit();renderProps();return;}
+    if(e.pointerType==='mouse'){geoTap(p);return;}
+    pending={id:e.pointerId};hover={x:p.x,y:p.y};renderEdit();showLoupe(e);return;}
+  if(tool==='erase'){eraseAt(k,id);return;}
+  if(tool==='number'){if(k==='b'){snapshot();const b=S.blocks.find(o=>o.id===id);b.num=S.nextNum++;sel={k:'b',id};all();save();}return;}
+  if(tool==='select'){
+    if(k==='n'){sel={k:'n',id};snapshot();drag={node:id,moved:false};renderEdit();renderProps();return;}
+    if(k==='hp'){snapshot();drag={hp:id,i:+t.dataset.i};return;}
+    if(k==='bp'){snapshot();drag={bp:id,i:+t.dataset.i};return;}
+    if(k==='wp'){snapshot();drag={wp:id,i:+t.dataset.i};return;}
+    if(k==='w'){sel={k,id};renderEdit();renderProps();return;}
+    if(k==='s'||k==='b'||k==='h'){sel={k,id};renderEdit();renderProps();renderList();if(k==='h'){snapshot();drag={hood:id,sx:p.x,sy:p.y,moved:false};}return;}
+    if(k==='img'&&S.img&&!S.img.locked){snapshot();sel={k:'img'};drag={img:1,sx:p.x,sy:p.y,ix:S.img.x,iy:S.img.y};renderProps();return;}
+    sel=null;renderEdit();renderProps();renderList();drag={pan:1,sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};
+  }
+});
+svg.addEventListener('pointermove',e=>{
+  if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=svg.getBoundingClientRect();
+    const k=Math.min(20,Math.max(.05,pinch.k*d/pinch.d)),cx=pinch.cx-r.left,cy=pinch.cy-r.top;
+    view.k=k;view.x=cx-(cx-pinch.vx)*k/pinch.k+((a.x+b.x)/2-pinch.cx);view.y=cy-(cy-pinch.vy)*k/pinch.k+((a.y+b.y)/2-pinch.cy);setView();return;}
+  const p=toWorld(e);
+  if(pending&&pending.id===e.pointerId){hover=snapPoint(p,e);renderEdit();showLoupe(e);return;}
+  if(e.pointerType!=='mouse'&&!drag)snapMul=mulFor(e);
+  if(drag){
+    if(drag.pan){view.x=drag.vx+e.clientX-drag.sx;view.y=drag.vy+e.clientY-drag.sy;setView();return;}
+    if(drag.node){let q=p;if(snap&&!e.altKey){const s=findSnap(p,new Set([drag.node]));if(s&&s.node)q=s;drag.merge=s&&s.node?s.node:null;}else drag.merge=null;
+      S.nodes[drag.node].x=f(q.x);S.nodes[drag.node].y=f(q.y);drag.moved=true;renderMap();renderEdit();return;}
+    if(drag.wp){const w=S.waters.find(o=>o.id===drag.wp);let q=p;if(snap){const s=waterSnap(p);if(s)q=s;}w.pts[drag.i]={x:f(q.x),y:f(q.y)};renderMap();renderEdit();return;}
+    if(drag.bp){const b=S.blocks.find(o=>o.id===drag.bp);let q=p;if(snap){const s=findSnap(p);if(s)q=s;}b.pts[drag.i]={x:f(q.x),y:f(q.y)};b.c=centroid(b.pts);renderMap();renderEdit();return;}
+    if(drag.hp){const h=S.hoods.find(o=>o.id===drag.hp);let q=p;if(snap){const s=findSnap(p);if(s)q=s;}h.pts[drag.i]={x:f(q.x),y:f(q.y)};renderMap();renderEdit();return;}
+    if(drag.hood){const h=S.hoods.find(o=>o.id===drag.hood),dx=p.x-drag.sx,dy=p.y-drag.sy;if(Math.hypot(dx,dy)*view.k<3&&!drag.moved)return;
+      drag.moved=true;h.pts.forEach(q=>{q.x=f(q.x+dx);q.y=f(q.y+dy);});drag.sx=p.x;drag.sy=p.y;renderMap();renderEdit();return;}
+    if(drag.gp){const g=S.geo.pts.find(o=>o.id===drag.gp);if(g){g.x=f(p.x);g.y=f(p.y);renderEdit();updGeoInfo();}return;}
+    if(drag.img){S.img.x=f(drag.ix+p.x-drag.sx);S.img.y=f(drag.iy+p.y-drag.sy);renderImg();return;}
+  }
+  if((isDraw())&&e.pointerType!=='touch'){hover=snapPoint(p,e);renderEdit();}
+  if(e.pointerType==='mouse')updGeoCur(p);
+});
+const up=e=>{
+  pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;
+  if(pending&&pending.id===e.pointerId){pending=null;hideLoupe();
+    if(e.type==='pointerup'&&hover){const q=hover;tool==='geo'?(hover=null,geoTap(q)):addPoint(q);}
+    if(e.pointerType==='touch')hover=null;renderEdit();updActbar();return;}
+  if(!drag)return;
+  if(drag.node&&drag.merge&&drag.merge!==drag.node){mergeNodes(drag.node,drag.merge);sel={k:'n',id:drag.merge};}
+  if(drag.node&&drag.moved&&autoX()){const nn=sel?.k==='n'?sel.id:drag.node,c=autoCross(S.streets.filter(s=>s.nodes.includes(nn)));if(c)toast(c===1?'1 cruzamento criado':c+' cruzamentos criados');}
+  const changed=!drag.pan;drag=null;
+  if(changed){all();save();}
+};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('pointerleave',()=>{hover=null;if(draw.length)renderEdit();});
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+  const k=Math.min(20,Math.max(.05,view.k*Math.pow(1.0015,-e.deltaY)));view.x=cx-(cx-view.x)*k/view.k;view.y=cy-(cy-view.y)*k/view.k;view.k=k;setView();},{passive:false});
+
+function mergeNodes(a,b){ // a -> b
+  for(const s of S.streets){s.nodes=s.nodes.map(n=>n===a?b:n).filter((n,i,arr)=>i===0||n!==arr[i-1]);}
+  delete S.nodes[a];S.streets=S.streets.filter(s=>s.nodes.length>=2);
+}
+function eraseAt(k,id){
+  if(!k||!id)return;snapshot();
+  if(k==='s')S.streets=S.streets.filter(s=>s.id!==id);
+  if(k==='b')S.blocks=S.blocks.filter(b=>b.id!==id);
+  if(k==='h')S.hoods=S.hoods.filter(h=>h.id!==id);
+  if(k==='w')S.waters=S.waters.filter(w=>w.id!==id);
+  if(k==='g'||k==='gp')S.geo.pts=S.geo.pts.filter(g=>g.id!==id);
+  if(k==='n')deleteNode(id);
+  cleanNodes();sel=null;all();save();toast('Apagado.',{label:'Desfazer',fn:undo});
+}
+function deleteNode(id){delete S.nodes[id];S.streets.forEach(s=>s.nodes=s.nodes.filter(n=>n!==id));S.streets=S.streets.filter(s=>s.nodes.length>=2);}
+function cleanNodes(){const used=new Set();S.streets.forEach(s=>s.nodes.forEach(n=>used.add(n)));for(const id in S.nodes)if(!used.has(id))delete S.nodes[id];}
+
+/* ---------- teclado ---------- */
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,select,textarea')){if(e.key==='Escape')e.target.blur();return;}
+  const c=e.ctrlKey||e.metaKey;
+  if(c&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
+  if(c&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
+  if(c&&e.key.toLowerCase()==='s'){e.preventDefault();save(true);return;}
+  if(e.key===' '){space=true;svg.style.cursor='grab';e.preventDefault();return;}
+  if(e.key==='Enter'){finishDraw();return;}
+  if(e.key==='Escape'){draw=[];sel=null;renderEdit();renderProps();return;}
+  if(e.key==='Backspace'&&draw.length){draw.pop();renderEdit();return;}
+  if((e.key==='Delete'||e.key==='Backspace')&&sel){if(sel.k==='img')return;eraseAt(sel.k,sel.id);return;}
+  const T=TOOLS.find(t=>t.k.toLowerCase()===e.key.toLowerCase());if(T&&!c){setTool(T.id);return;}
+  if(e.key==='1')setMode('sat');if(e.key==='2')setMode('over');if(e.key==='3')setMode('final');
+  if(e.key.toLowerCase()==='s'&&!c){snap=!snap;$('#fSnap').textContent=snap?'ativo':'desligado';toast('Snap '+(snap?'ligado':'desligado'));}
+  if(e.key.toLowerCase()==='b'&&!c)detectBlocks();
+  if(e.key==='0'){fit();}
+  if(e.key.toLowerCase()==='p'&&!c){$('#bPen').click();}
+  if(e.key==='+'||e.key==='='){zoomBy(1.25);}if(e.key==='-'){zoomBy(.8);}
+});
+addEventListener('keyup',e=>{if(e.key===' '&&space){space=false;svg.style.cursor=tool==='pan'?'grab':tool==='select'?'default':'crosshair';}});
+function zoomBy(m){const r=svg.getBoundingClientRect(),cx=r.width/2,cy=r.height/2,k=Math.min(20,Math.max(.05,view.k*m));view.x=cx-(cx-view.x)*k/view.k;view.y=cy-(cy-view.y)*k/view.k;view.k=k;setView();}
+
+/* ---------- painéis ---------- */
+function setMode(m){mode=m;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#stage').className=m;renderImg();renderMap();}
+$('#modes').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m);};
+const LAYERS=[['street','Ruas'],['water','Hidrografia'],['label','Nomes'],['block','Quarteirões'],['num','Numeração'],['hood','Bairros'],['img','Imagem de referência']];
+function renderLayers(){$('#layers').innerHTML=LAYERS.map(([k,n])=>`<label class="layer"><input type="checkbox" data-l="${k}" ${S.layers[k]?'checked':''}>${n}</label>`).join('');}
+$('#layers').onchange=e=>{S.layers[e.target.dataset.l]=e.target.checked;renderImg();renderMap();save();};
+
+function typeChips(cur){
+  const pv=t=>{const W=60,y=10,o=TYPES[t];
+    if(t==='ponte')return `<svg viewBox="0 0 ${W} 20"><path d="M12 ${y}H48" stroke="#3b3f47" stroke-width="18"/><path d="M12 ${y}H48" stroke="#e4dfd3" stroke-width="14"/><path d="M2 ${y}H58" stroke="#23262d" stroke-width="10"/><path d="M2 ${y}H58" stroke="#fff" stroke-width="7"/><path d="M12 1L7 -4M12 19L7 24M48 1L53 -4M48 19L53 24" stroke="#3b3f47" stroke-width="2" transform="translate(0 0)"/></svg>`;
+    const w=Math.min(14,o.w);return `<svg viewBox="0 0 ${W} 20"><path d="M6 ${y}H54" stroke="#23262d" stroke-width="${w+3}" stroke-linecap="round"/><path d="M6 ${y}H54" stroke="${o.color}" stroke-width="${w}" stroke-linecap="round"/>`+
+      (t==='canteiro'?`<path d="M12 ${y}H48" stroke="${MED}" stroke-width="4" stroke-linecap="round"/>`:'')+(t==='travessa'?`<path d="M6 ${y}H54" stroke="#b9b2a3" stroke-width="1" stroke-dasharray="3 3"/>`:'')+'</svg>';};
+  return `<div id="types">${Object.keys(TYPES).map(t=>`<button data-ty="${t}" class="${cur===t?'on':''}" title="${TYPES[t].n}">${pv(t)}${TYPES[t].n}</button>`).join('')}</div>`;
+}
+const STREET_COLORS=['#ffffff','#ffe9a8','#ffd166','#f7c59f','#f4a6a6','#cfe3ff','#d6ebc4','#e6e1d6','#c9ccd2','#8d939e'];
+let myColors=[];try{myColors=JSON.parse(localStorage.getItem('editor-cartografico-cores')||'[]');}catch{}
+function rememberColor(c){c=c.toLowerCase();if(STREET_COLORS.includes(c)||HOOD_COLORS.includes(c))return;
+  myColors=[c,...myColors.filter(x=>x!==c)].slice(0,10);try{localStorage.setItem('editor-cartografico-cores',JSON.stringify(myColors));}catch{}}
+function colorField(id,val,presets){
+  const sw=(c,t)=>`<button class="sw${c.toLowerCase()===String(val).toLowerCase()?' on':''}" data-c="${esc(c)}" data-for="${id}" style="background:${esc(c)}" title="${t||esc(c)}" aria-label="Cor ${esc(c)}"></button>`;
+  return `<div class="row"><label>Cor</label><div class="row2"><input type="color" id="${id}" value="${esc(val)}" title="Escolher outra cor"><details><summary>Código da cor</summary><input type="text" id="${id}Hex" value="${esc(val)}" maxlength="7" spellcheck="false" style="width:110px;font-family:ui-monospace,monospace" aria-label="Código da cor"></details></div>
+    <div class="sws">${presets.map(c=>sw(c)).join('')}</div>`+
+    (myColors.length?`<label>Minhas cores</label><div class="sws">${myColors.map(c=>sw(c)).join('')}</div>`:'')+`</div>`;
+}
+function setColor(id,c){const el=$('#'+id);if(!el)return;el.value=c;el.dispatchEvent(new Event('input',{bubbles:true}));
+  const hx=$('#'+id+'Hex');if(hx&&document.activeElement!==hx)hx.value=c;
+  document.querySelectorAll(`.sw[data-for="${id}"]`).forEach(b=>b.classList.toggle('on',b.dataset.c.toLowerCase()===c.toLowerCase()));}
+function waterChips(cur){return `<div id="types" style="grid-template-columns:1fr 1fr">${Object.entries(WATER).map(([k,o])=>`<button data-wk="${k}" class="${cur===k?'on':''}"><svg viewBox="0 0 60 20"><path d="M4 12c8-8 14 4 26-2s16 2 26-4" fill="none" stroke="${k==='rio'?'#3a78c2':o.color}" stroke-width="${k==='rio'?10:4}" stroke-linecap="round"/>${k==='rio'?`<path d="M4 12c8-8 14 4 26-2s16 2 26-4" fill="none" stroke="${o.color}" stroke-width="7" stroke-linecap="round"/>`:''}</svg>${o.n}</button>`).join('')}</div>`;}
+function field(lbl,html){return `<div class="row"><label>${lbl}</label>${html}</div>`;}
+let selGroup=[];
+function renderProps(){
+  const el=$('#props');let h='';
+  if(tool==='geo'||sel?.k==='g'){el.innerHTML=geoProps();updGeoInfo();return;}
+  if(sel?.k==='s'){const s=S.streets.find(o=>o.id===sel.id);if(!s){sel=null;return renderProps();}
+    const g=groupOf(s);selGroup=g.map(x=>x.id);
+    h=field('Nome da via',`<input type="text" id="pName" value="${esc(s.name)}" placeholder="Ex.: Rua das Flores">`)+
+      (g.length>1?`<p class="mute" style="margin-top:-4px">Trecho ${g.indexOf(s)+1} de ${g.length} desta rua. O nome vale para todos; tipo, largura e cor só para este trecho.</p>`:'')+typeChips(s.type||'rua')+
+      colorField('pColor',s.color,STREET_COLORS)+`<div class="row2" style="margin-bottom:10px"><label class="row2 mute"><input type="checkbox" id="pSmooth" ${s.smooth?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Curva suave</label></div>`+
+      field(`Largura: <b id="pWv">${s.w}</b> px`,`<input type="range" id="pW" min="2" max="30" value="${s.w}">`)+
+      `<p class="mute">${s.nodes.length} pontos. A suavização passa exatamente pelos nós, então os cruzamentos não saem do lugar.</p>
+       <div class="row2"><button id="pRev">Inverter sentido</button><button id="pDef">Usar como padrão</button><button id="pDel" class="danger">Apagar</button></div>`;
+  }else if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(!b){sel=null;return renderProps();}const ho=hoodOf(centroid(b.pts));
+    h=field('Número do quarteirão',`<input type="text" id="pNum" value="${esc(b.num??'')}" inputmode="numeric">`)+
+      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · desenhado à mão: arraste os pontos para ajustar":""}</p><div class="row2"><button id="pDel" class="danger">Apagar quarteirão</button></div>`;
+  }else if(sel?.k==='w'){const w=(S.waters||[]).find(x=>x.id===sel.id);if(!w){sel=null;return renderProps();}
+    h=field('Nome',`<input type="text" id="pName" value="${esc(w.name)}" placeholder="Ex.: Córrego do Cedro">`)+waterChips(w.kind)+
+      field(`Largura: <b id="pWwv">${w.w}</b> px`,`<input type="range" id="pWw" min="1" max="40" value="${w.w}">`)+
+      colorField('pColor',w.color,WATER_COLORS)+`<p class="mute">Arraste os pontos para ajustar o traçado.</p><div class="row2"><button id="pDel" class="danger">Apagar</button></div>`;
+  }else if(tool==='water'){const D=S.def.water||{kind:'corrego',w:4};
+    h=`<p class="mute" style="margin-top:0">Tipo do próximo traçado</p>${waterChips(D.kind)}`+field(`Largura: <b id="dWwv">${D.w}</b> px`,`<input type="range" id="dWw" min="1" max="40" value="${D.w}">`);
+  }else if(sel?.k==='h'){const o=S.hoods.find(x=>x.id===sel.id);if(!o){sel=null;return renderProps();}
+    h=field('Nome do bairro',`<input type="text" id="pName" value="${esc(o.name)}">`)+
+      colorField('pColor',o.color,HOOD_COLORS)+`<p class="mute">Arraste a área para mover, ou os vértices para ajustar.</p>
+       <div class="row2"><button id="pDel" class="danger">Apagar bairro</button></div>`;
+  }else if(sel?.k==='n'){const n=S.nodes[sel.id];if(!n){sel=null;return renderProps();}const ss=S.streets.filter(s=>s.nodes.includes(sel.id));
+    const jm=(S.joins&&S.joins[sel.id])||'auto';
+    h=`<p class="mute" style="margin-top:0">Ponto ${ss.length>1?'de encontro':''} em ${ss.map(s=>esc(s.name||'via sem nome')).join(', ')}.</p>`+
+      (ss.length>1?`<p class="mute">Conexão neste ponto</p><div id="joins" class="row2" style="margin-bottom:12px">${Object.entries(JOINS).map(([k,v])=>`<button data-jm="${k}" class="${jm===k?'on':''}">${v}</button>`).join('')}</div>`:'')+
+      (S.streets.some(x=>{const i=x.nodes.indexOf(sel.id);return i>0&&i<x.nodes.length-1;})?`<div class="row2" style="margin-bottom:10px"><button id="pSplit">Dividir via aqui</button></div><p class="mute" style="margin-top:-4px">Separa em dois trechos da mesma rua, para mudar tipo ou largura a partir deste ponto.</p>`:'')+
+      `<div class="row2"><button id="pDel" class="danger">Apagar ponto</button></div>`;
+  }else if(S.live&&(sel?.k==='img'||tool==='select'&&!sel||!isLive())){h=liveProps();}
+  else if(sel?.k==='img'||tool==='select'&&S.img&&!sel){h=imgProps();}
+  else if(tool==='street'){
+    h=`<p class="mute" style="margin-top:0">Tipo das próximas vias</p>${typeChips(S.def.type||'rua')}${colorField('dColor',S.def.color,STREET_COLORS)}<div class="row2" style="margin-bottom:10px"><label class="row2 mute"><input type="checkbox" id="dSmooth" ${S.def.smooth?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Curva suave</label></div>`+
+      field(`Largura: <b id="dWv">${S.def.w}</b> px`,`<input type="range" id="dW" min="2" max="30" value="${S.def.w}">`)+
+      field(`Raio do snap: <b id="dRv">${S.def.snapR||12}</b> px`,`<input type="range" id="dR" min="4" max="30" value="${S.def.snapR||12}">`)+
+      `<div class="row2" style="margin-bottom:8px"><label class="row2 mute"><input type="checkbox" id="dAutoX" ${autoX()?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Cruzamentos automáticos</label></div>
+       <div class="row2"><button id="bCrossAll" title="Cria um ponto em cada lugar onde duas vias se cruzam sem estar ligadas">Criar cruzamentos no mapa todo</button></div>`;
+  }else if(tool==='number'){
+    h=field('Próximo número',`<input type="number" id="pNext" value="${S.nextNum}" min="1">`)+`<div class="row2"><button id="bAuto">Numerar todos em sequência</button></div>`;
+  }
+  h+=`<div class="row2" style="margin-top:12px"><button id="bDetect" title="Detectar quarteirões (B)">Detectar quarteirões</button>${tool!=='number'?'<button id="bAuto">Numerar todos</button>':''}</div>`;
+  if(S.live&&isLive()&&sel?.k!=='img'&&!(tool==='select'&&!sel))h+=`<div class="row2" style="margin-top:8px"><button id="bImgP">Mapa ao vivo…</button></div>`;
+  else if(S.img&&sel?.k!=='img'&&!(tool==='select'&&!sel))h+=`<div class="row2" style="margin-top:8px"><button id="bImgP">Imagem de referência…</button></div>`;
+  el.innerHTML=h;
+}
+function imgProps(){const im=S.img;if(!im)return '<p class="mute">Nenhuma imagem importada.</p>';
+  return `<p class="mute" style="margin-top:0">Imagem de referência</p>`+
+  field(`Opacidade: <b id="iOv">${Math.round(im.op*100)}%</b>`,`<input type="range" id="iO" min="0" max="1" step=".05" value="${im.op}">`)+
+  field(`Escala: <b id="iSv">${Math.round(im.w/im.nw*100)}%</b>`,`<input type="range" id="iS" min="10" max="400" value="${Math.round(im.w/im.nw*100)}">`)+
+  field(`Rotação: <b id="iRv">${im.rot||0}°</b>`,`<input type="range" id="iR" min="-45" max="45" step=".5" value="${im.rot||0}">`)+
+  `<div class="row2"><label class="row2"><input type="checkbox" id="iL" ${im.locked?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Bloquear posição</label><button id="iDel" class="danger">Remover</button></div>`;
+}
+const P_ = $('#props');
+P_.addEventListener('input',e=>{
+  const t=e.target,id=t.id;
+  if(t.dataset.gll){const g=S.geo.pts.find(o=>o.id===t.dataset.gll),v=parseLL(t.value);if(g){if(v){g.lat=v.lat;g.lon=v.lon;t.style.borderColor='#7cffb2';}else{g.lat=g.lon=null;t.style.borderColor=t.value.trim()?'#ff6b6b':'#ffb020';}renderEdit();updGeoInfo();saveSoon();}return;}
+  if(id.endsWith('Hex')){let v=t.value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9a-f]{6}$/i.test(v))setColor(id.slice(0,-3),v.toLowerCase());return;}
+  if((id==='pColor'||id==='dColor')&&$('#'+id+'Hex')&&document.activeElement!==$('#'+id+'Hex'))$('#'+id+'Hex').value=t.value;
+  const s=sel?.k==='s'&&S.streets.find(o=>o.id===sel.id),h=sel?.k==='h'&&S.hoods.find(o=>o.id===sel.id),b=sel?.k==='b'&&S.blocks.find(o=>o.id===sel.id),wa=sel?.k==='w'&&S.waters.find(o=>o.id===sel.id),o=s||h||wa;
+  if(id==='pWw'&&wa){wa.w=+t.value;$('#pWwv').textContent=wa.w;renderMap();renderEdit();}
+  if(id==='dWw'){S.def.water={...(S.def.water||{kind:'corrego'}),w:+t.value};$('#dWwv').textContent=t.value;}
+  if(id==='pName'&&o){if(sel.k==='s'&&selGroup.length)selGroup.forEach(id=>{const x=S.streets.find(q=>q.id===id);if(x)x.name=t.value;});else o.name=t.value;renderMap();renderList();}
+  if(id==='pColor'&&o){o.color=t.value;renderMap();}
+  if(id==='pW'&&s){s.w=+t.value;$('#pWv').textContent=s.w;renderMap();renderEdit();}
+  if(id==='pNum'&&b){b.num=t.value.trim()===''?null:t.value.trim();renderMap();}
+  if(id==='pNext'){S.nextNum=Math.max(1,+t.value||1);}
+  if(id==='dColor')S.def.color=t.value;
+  if(id==='dW'){S.def.w=+t.value;$('#dWv').textContent=S.def.w;}
+  if(id==='dR'){S.def.snapR=+t.value;$('#dRv').textContent=S.def.snapR;}
+  if(S.live&&id==='lO'){S.live.op=+t.value;$('#lOv').textContent=Math.round(S.live.op*100)+'%';renderTiles();}
+  if(S.live&&id==='lZ'){S.live.maxZ=+t.value;$('#lZv').textContent=t.value;renderTiles();}
+  if(S.img){const im=S.img;
+    if(id==='iO'){im.op=+t.value;$('#iOv').textContent=Math.round(im.op*100)+'%';renderImg();}
+    if(id==='iS'){const cx=im.x+im.w/2,cy=im.y+im.h/2,sc=+t.value/100;im.w=im.nw*sc;im.h=im.nh*sc;im.x=cx-im.w/2;im.y=cy-im.h/2;$('#iSv').textContent=t.value+'%';renderImg();}
+    if(id==='iR'){im.rot=+t.value;$('#iRv').textContent=im.rot+'°';renderImg();}
+  }
+  saveSoon();
+});
+P_.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='lQ'){e.preventDefault();liveSearch(e.target.value);}if(e.target.id==='lGo'){e.preventDefault();$('#lGoB').click();}}});
+P_.addEventListener('focusin',e=>{if(e.target.matches('input[type=text],input[type=range],input[type=color],input[type=number]'))snapshot();});
+P_.addEventListener('change',e=>{if(/^(p|d)Color(Hex)?$/.test(e.target.id)&&/^#[0-9a-f]{6}$/i.test($('#'+e.target.id.replace('Hex',''))?.value||''))rememberColor($('#'+e.target.id.replace('Hex','')).value);const t=e.target,s=sel?.k==='s'&&S.streets.find(o=>o.id===sel.id);
+  if(t.id==='pSmooth'&&s){snapshot();s.smooth=t.checked;all();}
+  if(t.id==='dSmooth')S.def.smooth=t.checked;
+  if(t.id==='dAutoX'){S.def.autoX=t.checked;toast('Cruzamentos automáticos '+(t.checked?'ligados':'desligados'));}
+  if(t.dataset.gon){snapshot();const g=S.geo.pts.find(o=>o.id===t.dataset.gon);if(g)g.on=t.checked;renderEdit();renderProps();}
+  if(t.id==='gLocal'){snapshot();S.geo.local=t.checked;renderEdit();renderProps();toast(t.checked?'Correção local ligada':'Correção local desligada');}
+  if(t.id==='gQuery'){geoQuery=t.checked;if(!geoQuery)geoCur=null;renderEdit();toast(geoQuery?'Toque no mapa para ver a coordenada':'Toque cria ponto de controle');}
+  if(t.dataset.gll){const g=S.geo.pts.find(o=>o.id===t.dataset.gll);if(g&&g.lat!=null)t.value=fmtLL(g.lat,g.lon);}
+  if(t.id==='iL'&&S.img){snapshot();S.img.locked=t.checked;renderImg();}
+  save();});
+P_.addEventListener('click',e=>{
+  const swb=e.target.closest('.sw');
+  if(swb){if(sel&&(sel.k==='s'||sel.k==='h'||sel.k==='w'))snapshot();setColor(swb.dataset.for,swb.dataset.c);save();return;}
+  const wk=e.target.closest('[data-wk]');
+  if(wk){const k=wk.dataset.wk,T=WATER[k],w=sel?.k==='w'&&S.waters.find(o=>o.id===sel.id);
+    if(w)snapshot();S.def.water={kind:k,w:T.w};if(w){w.kind=k;w.w=T.w;w.color=T.color;all();}else renderProps();save();toast(T.n);return;}
+  const jb=e.target.closest('[data-jm]');
+  if(jb&&sel?.k==='n'){snapshot();S.joins=S.joins||{};if(jb.dataset.jm==='auto')delete S.joins[sel.id];else S.joins[sel.id]=jb.dataset.jm;all();save();return;}
+  const ch=e.target.closest('[data-ty]');
+  if(ch){const t=ch.dataset.ty,T=TYPES[t],s=sel?.k==='s'&&S.streets.find(o=>o.id===sel.id);
+    if(s)snapshot();
+    S.def={...S.def,type:t,w:T.w,color:T.color};
+    if(s){s.type=t;s.w=T.w;s.color=T.color;all();}else renderProps();save();
+    toast(T.n+(s?' aplicada':' selecionada'));return;}
+  const gd=e.target.closest('[data-gdel]');if(gd){eraseAt('g',gd.dataset.gdel);sel=null;renderProps();return;}
+  const gm=e.target.closest('[data-gmode]');if(gm){snapshot();S.geo.mode=gm.dataset.gmode;renderEdit();renderProps();save();return;}
+  if(e.target.id==='lQB'){liveSearch($('#lQ').value);return;}
+  if(e.target.id==='lGeo'){liveLocate();return;}
+  const rb=e.target.closest('[data-ri]');if(rb){const o=liveRes[+rb.dataset.ri];if(o)liveGo({lat:+o.lat,lon:+o.lon},o.boundingbox);return;}
+  if(e.target.id==='lGoB'){const v=parseLL($('#lGo').value);if(!v){toast('Cole uma coordenada, ex.: -16.858, -43.009');return;}liveGo(v);return;}
+  if(e.target.id==='gOffCalc'){const F=geoFit(),v=parseLL($('#gTrue').value);
+    if(!F){toast('Georreferencie primeiro');return;}if(!geoQuery||!geoCur){toast('Marque "Toque só consulta" e toque no lugar conhecido');return;}if(!v){toast('Cole a coordenada real do lugar');return;}
+    const o=S.geo.off||{lat:0,lon:0},q=F.toLL(geoCur.x,geoCur.y);snapshot();S.geo.off={lat:+(o.lat+v.lat-q.lat).toFixed(7),lon:+(o.lon+v.lon-q.lon).toFixed(7)};
+    renderProps();save();toast('Mapa deslocado: confira em outro lugar');return;}
+  if(e.target.id==='gOffZero'){snapshot();delete S.geo.off;renderProps();save();toast('Deslocamento zerado');return;}
+  if(e.target.id==='gFix'&&geoCur){const q=geoCur;geoQuery=false;geoCur=null;geoTap(q);toast('Cole a coordenada correta deste lugar');return;}
+  if(e.target.id==='gCopy'){const v=$('#gCur').value;if(!parseLL(v))return;(navigator.clipboard?.writeText(v)||Promise.reject()).then(()=>toast('Coordenada copiada')).catch(()=>{$('#gCur').select();try{document.execCommand('copy');toast('Coordenada copiada');}catch{toast('Selecione e copie o texto');}});return;}
+  const gp=e.target.closest('[data-gid]');if(gp&&!e.target.closest('input,button,label')){const g=S.geo.pts.find(o=>o.id===gp.dataset.gid);if(g){sel={k:'g',id:g.id};renderEdit();renderProps();fitTo([{x:g.x-60,y:g.y-60},{x:g.x+60,y:g.y+60}],3);}return;}
+  const id=e.target.id;
+  if(id==='pDel'&&sel)eraseAt(sel.k,sel.id);
+  if(id==='pSplit'&&sel?.k==='n'){const n=sel.id,x=S.streets.find(x=>{const i=x.nodes.indexOf(n);return i>0&&i<x.nodes.length-1;});
+    if(x){snapshot();const i=x.nodes.indexOf(n),nw={...x,id:nid('s'),nodes:x.nodes.slice(i)};x.nodes=x.nodes.slice(0,i+1);
+      S.streets.splice(S.streets.indexOf(x)+1,0,nw);sel={k:'s',id:nw.id};all();save();toast('Via dividida: ajuste o tipo do novo trecho');}}
+  if(id==='pRev'){snapshot();const s=S.streets.find(o=>o.id===sel.id);s.nodes.reverse();all();save();}
+  if(id==='pDef'){const s=S.streets.find(o=>o.id===sel.id);S.def={...S.def,w:s.w,color:s.color,smooth:s.smooth,type:s.type||'rua'};toast('Estilo definido como padrão');save();}
+  if(id==='bDetect')detectBlocks();
+  if(id==='bCrossAll'){snapshot();const n=autoCross(null);if(n){all();save();toast(n===1?'1 cruzamento criado':n+' cruzamentos criados');}else toast('Nenhum cruzamento solto encontrado');}
+  if(id==='bAuto')autoNumber();
+  if(id==='bImgP'){sel={k:'img'};renderProps();}
+  if(id==='iDel'){snapshot();S.img=null;sel=null;all();save();}
+});
+
+function renderList(){
+  const q=$('#search').value.trim().toLowerCase();
+  const items=streetGroups().filter(g=>!q||(g[0].name||'').toLowerCase().includes(q));
+  $('#list').innerHTML=items.length?items.map(g=>`<div data-id="${g[0].id}" class="${g.some(s=>s.id===sel?.id)?'sel':''}">${esc(g[0].name||'Rua sem nome')}<span>${g.length>1?g.length+' trechos':TYPES[g[0].type||'rua'].n}</span></div>`).join(''):'<p class="mute">Nenhuma rua ainda.</p>';
+}
+$('#search').oninput=renderList;
+$('#list').onclick=e=>{const d=e.target.closest('[data-id]');if(!d)return;sel={k:'s',id:d.dataset.id};
+  const pts=groupOf(S.streets.find(s=>s.id===sel.id)).flatMap(streetPts);fitTo(pts,.5);renderEdit();renderProps();renderList();};
+
+function all(){$('#frameOpt').style.display=S.img&&!S.live?'':'none';renderImg();renderMap();renderEdit();renderProps();renderList();renderLayers();}
+
+/* ---------- enquadrar ---------- */
+function norm(){S.geo??={pts:[]};S.geo.pts??=[];S.waters??=[];S.layers??={};if(S.layers.water===undefined)S.layers.water=true;S.def??={};S.def.water??={kind:'corrego',w:4};}
+/* ---------- georreferência por pontos de controle ----------
+   Cada ponto liga uma posição do mapa (x,y) a uma coordenada real (lat,lon).
+   2 pontos = escala + giro; 3 ou mais = ajuste afim por mínimos quadrados (corrige imagem esticada/torta). */
+let geoQuery=false,geoCur=null,geoC={k:null,v:null};
+function parseLL(t){t=String(t||'').trim().replace(/[()]/g,' ');if(!t)return null;
+  const ok=(la,lo)=>Number.isFinite(la)&&Number.isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180?{lat:la,lon:lo}:null;
+  if(t.includes('°')){const m=[...t.matchAll(/(-?\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*['′’]\s*)?(?:(\d+(?:[.,]\d+)?)\s*(?:["″”]|''))?\s*([NSLOEW])?/gi)];
+    if(m.length>=2){const v=m.slice(0,2).map(x=>{const n=s=>parseFloat(String(s||'0').replace(',','.'));let d=Math.abs(n(x[1]))+n(x[2])/60+n(x[3])/3600;const h=(x[4]||'').toUpperCase();
+        if(x[1].startsWith('-')||h==='S'||h==='W'||h==='O')d=-d;return{d,h};});
+      return 'LOEW'.includes(v[0].h)&&v[0].h?ok(v[1].d,v[0].d):ok(v[0].d,v[1].d);}}
+  let m=t.match(/(-?\d+\.\d+)\s*[,;\s]\s*(-?\d+\.\d+)/);if(m)return ok(+m[1],+m[2]);
+  m=t.match(/(-?\d+,\d+)\s*[;\s]\s*(-?\d+,\d+)/);if(m)return ok(+m[1].replace(',','.'),+m[2].replace(',','.'));
+  m=t.match(/(-?\d+)\s*[,;\s]\s*(-?\d+)/);if(m)return ok(+m[1],+m[2]);return null;}
+const fmtLL=(la,lo)=>`${la.toFixed(6)}, ${lo.toFixed(6)}`;
+function solve3(M,v){const d=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);
+  const D=d(M);if(Math.abs(D)<1e-9)return null;return [0,1,2].map(i=>d(M.map((r,j)=>r.map((c,k)=>k===i?v[j]:c)))/D);}
+// correção local (folha de borracha): thin-plate spline sobre o resíduo do ajuste afim; cada ponto cai exato
+function solveN(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){let m=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;if(Math.abs(A[m][c])<1e-12)return null;[A[c],A[m]]=[A[m],A[c]];
+    for(let r=0;r<n;r++)if(r!==c){const k=A[r][c]/A[c][c];if(k)for(let j=c;j<=n;j++)A[r][j]-=k*A[c][j];}}
+  return A.map((r,i)=>r[n]/r[i]);}
+function tps(ps,fe,fn){const n=ps.length,cx=ps.reduce((a,p)=>a+p.x,0)/n,cy=ps.reduce((a,p)=>a+p.y,0)/n,
+    sc=Math.max(1,...ps.map(p=>Math.hypot(p.x-cx,p.y-cy))),q=ps.map(p=>({x:(p.x-cx)/sc,y:(p.y-cy)/sc})),U=r2=>r2<1e-12?0:r2*Math.log(r2);
+  const A=[];for(let i=0;i<n+3;i++)A.push(new Array(n+3).fill(0));
+  for(let i=0;i<n;i++){for(let j=0;j<n;j++)A[i][j]=U((q[i].x-q[j].x)**2+(q[i].y-q[j].y)**2);A[i][n]=A[n][i]=1;A[i][n+1]=A[n+1][i]=q[i].x;A[i][n+2]=A[n+2][i]=q[i].y;}
+  const we=solveN(A,[...ps.map(fe),0,0,0]),wn=solveN(A,[...ps.map(fn),0,0,0]);if(!we||!wn)return null;
+  return (x,y)=>{x=(x-cx)/sc;y=(y-cy)/sc;let e=we[n]+we[n+1]*x+we[n+2]*y,m=wn[n]+wn[n+1]*x+wn[n+2]*y;
+    for(let i=0;i<n;i++){const u=U((x-q[i].x)**2+(y-q[i].y)**2);e+=we[i]*u;m+=wn[i]*u;}return{e,n:m};};}
+function geoFit(){if(isLive()){const key='live'+JSON.stringify(S.live);if(geoC.k===key)return geoC.v;geoC.k=key;const L=S.live,c=mercLL(L.ox,L.oy,L.z);
+    return geoC.v={toLL:liveLL,live:true,mode:'live',want:'live',warn:[],bad:[],dof:0,local:false,err:{},rms:0,n:0,mpp:156543.03392*Math.cos(c.lat*Math.PI/180)/2**L.z,deg:{},persp:null};}
+  const key=JSON.stringify(S.geo)+(S.img?[S.img.x,S.img.y,S.img.w,S.img.h].join():'');if(geoC.k===key)return geoC.v;geoC.k=key;geoC.v=null;
+  const all_=(S.geo?.pts||[]).filter(p=>p.lat!=null),ps=all_.filter(p=>p.on!==false);if(ps.length<2)return null;
+  const lat0=ps.reduce((a,p)=>a+p.lat,0)/ps.length,lon0=ps.reduce((a,p)=>a+p.lon,0)/ps.length,kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
+  const E=p=>(p.lon-lon0)*kx,N=p=>(p.lat-lat0)*ky,want=S.geo.mode||'sim',warn=[],off=S.geo.off||{lat:0,lon:0};
+  // área de validação: pontos + imagem de referência
+  let x0=Math.min(...ps.map(p=>p.x)),x1=Math.max(...ps.map(p=>p.x)),y0=Math.min(...ps.map(p=>p.y)),y1=Math.max(...ps.map(p=>p.y));
+  if(S.img){x0=Math.min(x0,S.img.x);y0=Math.min(y0,S.img.y);x1=Math.max(x1,S.img.x+S.img.w);y1=Math.max(y1,S.img.y+S.img.h);}
+  const grid=[];for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)grid.push({x:x0+(x1-x0)*i/8,y:y0+(y1-y0)*j/8});
+  const hs=Math.max(1,(x1-x0)/200),jac=(fn,x,y)=>{const a=fn(x,y),b=fn(x+hs,y),q=fn(x,y+hs);return((b.e-a.e)*(q.n-a.n)-(b.n-a.n)*(q.e-a.e))/(hs*hs);};
+  // 1) semelhança (escala + giro + posição): o modelo certo para print do Google, que não deforma
+  const M=[...Array(4)].map(()=>new Array(4).fill(0)),v=new Array(4).fill(0);
+  for(const p of ps)for(const [r,t] of [[[p.x,p.y,1,0],E(p)],[[-p.y,p.x,0,1],N(p)]])for(let i=0;i<4;i++){v[i]+=r[i]*t;for(let j=0;j<4;j++)M[i][j]+=r[i]*r[j];}
+  const sv=solveN(M,v);if(!sv||Math.hypot(sv[0],sv[1])<1e-9)return null;
+  let c=[sv[0],sv[1],sv[2],sv[1],-sv[0],sv[3]],mode='sim';
+  // 2) afim, só se não deformar demais
+  if(want!=='sim'&&ps.length>=3){const A=[[0,0,0],[0,0,0],[0,0,0]],vE=[0,0,0],vN=[0,0,0];
+    for(const p of ps){const r=[p.x,p.y,1];for(let i=0;i<3;i++){for(let j=0;j<3;j++)A[i][j]+=r[i]*r[j];vE[i]+=r[i]*E(p);vN[i]+=r[i]*N(p);}}
+    const a=solve3(A,vE),b=solve3(A,vN);
+    if(a&&b){const t=a[0]**2+a[1]**2+b[0]**2+b[1]**2,d=a[0]*b[1]-a[1]*b[0],s=Math.sqrt(Math.max(0,t*t-4*d*d)),ratio=Math.sqrt((t+s)/Math.max(1e-12,t-s));
+      if(d<0&&ratio<1.6){c=[...a,...b];mode='afim';}else warn.push('O ajuste afim esticaria ou espelharia o mapa (pontos alinhados ou alguma coordenada errada). Usei escala e giro.');}}
+  const af=(x,y)=>({e:c[0]*x+c[1]*y+c[2],n:c[3]*x+c[4]*y+c[5]});let en=af;
+  const det0=c[0]*c[4]-c[1]*c[3],sane=fn=>grid.every(g=>{const o=fn(g.x,g.y),j=jac(fn,g.x,g.y);return Number.isFinite(o.e)&&Number.isFinite(o.n)&&j/det0>.4&&j/det0<2.5;});
+  // 3) perspectiva, só se ficar estável na área toda
+  if(want==='persp'&&ps.length>=4){const n=ps.length,cx=ps.reduce((a,p)=>a+p.x,0)/n,cy=ps.reduce((a,p)=>a+p.y,0)/n,sc=Math.max(1,...ps.map(p=>Math.hypot(p.x-cx,p.y-cy)));
+    const H8=[...Array(8)].map(()=>new Array(8).fill(0)),w8=new Array(8).fill(0);
+    for(const p of ps){const x=(p.x-cx)/sc,y=(p.y-cy)/sc,e=E(p)/1000,m=N(p)/1000;
+      for(const [r,t] of [[[x,y,1,0,0,0,-x*e,-y*e],e],[[0,0,0,x,y,1,-x*m,-y*m],m]])for(let i=0;i<8;i++){w8[i]+=r[i]*t;for(let j=0;j<8;j++)H8[i][j]+=r[i]*r[j];}}
+    const h=solveN(H8,w8);
+    if(h&&h.every(Number.isFinite)){const fn=(X,Y)=>{const x=(X-cx)/sc,y=(Y-cy)/sc,d=h[6]*x+h[7]*y+1;return{e:1000*(h[0]*x+h[1]*y+h[2])/d,n:1000*(h[3]*x+h[4]*y+h[5])/d};};
+      if(sane(fn)){en=fn;mode='persp';var H={h,cx,cy,sc};}else warn.push('A perspectiva deformaria o mapa com estes pontos. Usei o ajuste '+(mode==='afim'?'afim':'de escala e giro')+'.');}}
+  // 4) correção local por cima, só se não dobrar o mapa
+  let local=null;if(S.geo.local&&ps.length>=3){const L=tps(ps,p=>E(p)-en(p.x,p.y).e,p=>N(p)-en(p.x,p.y).n);
+    if(L){const fn=(x,y)=>{const o=en(x,y),d=L(x,y);return{e:o.e+d.e,n:o.n+d.n};};if(sane(fn))local=L;else warn.push('A correção local dobraria o mapa: há pontos que se contradizem (veja os avisos abaixo). Ela foi ignorada.');}}
+  const toLL=(x,y)=>{const o=en(x,y);if(local){const d=local(x,y);o.e+=d.e;o.n+=d.n;}return{lat:lat0+o.n/ky+off.lat,lon:lon0+o.e/kx+off.lon};};
+  const err={};for(const p of all_){const o=en(p.x,p.y);err[p.id]=Math.hypot(o.e-E(p),o.n-N(p));}
+  const rms=Math.sqrt(ps.reduce((a,p)=>a+err[p.id]**2,0)/ps.length);
+  // pares que se contradizem: distância no mapa x distância real
+  const mpp=Math.sqrt(Math.abs(det0)),bad=[];
+  for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const a=ps[i],b=ps[j],dm=Math.hypot(a.x-b.x,a.y-b.y)*mpp,dg=Math.hypot(E(a)-E(b),N(a)-N(b));
+    if(Math.abs(dg-dm)>Math.max(20,.3*Math.max(dm,dg)))bad.push([a,b,dm,dg]);}
+  let persp=null;if(H){const {h,cx,cy,sc}=H,k0=1-h[6]*cx/sc-h[7]*cy/sc,G=h[6]/sc/k0,Hh=h[7]/sc/k0;
+    const row=(a,b,c0,kk,o)=>{const A=1000*a/sc/k0/kk,B=1000*b/sc/k0/kk,C=1000*(c0-a*cx/sc-b*cy/sc)/k0/kk;return{A:A+o*G,B:B+o*Hh,C:C+o};};
+    const L=row(h[0],h[1],h[2],kx,lon0),T=row(h[3],h[4],h[5],ky,lat0);
+    persp={formula:'lon = (a1*x + b1*y + c1)/(g*x + h*y + 1) ; lat = (a2*x + b2*y + c2)/(g*x + h*y + 1)',a1:L.A+off.lon*G,b1:L.B+off.lon*Hh,c1:L.C+off.lon,a2:T.A+off.lat*G,b2:T.B+off.lat*Hh,c2:T.C+off.lat,g:G,h:Hh};}
+  const deg={a:c[0]/kx,b:c[1]/kx,c:c[2]/kx+lon0+off.lon,d:c[3]/ky,e:c[4]/ky,f:c[5]/ky+lat0+off.lat};
+  return geoC.v={toLL,persp,mode,want,warn,bad,dof:{sim:2,afim:3,persp:4}[mode],local:!!local,err,rms,n:ps.length,mpp,deg};}
+function geoStatus(){if(isLive())return `<b style="color:#7cffb2">Mapa ao vivo:</b> coordenadas exatas direto do satélite, sem pontos de controle. ${geoFit().mpp.toFixed(2).replace('.',',')} m por unidade do mapa.`;
+  const G=S.geo.pts,F=geoFit(),withC=G.filter(p=>p.lat!=null&&p.on!==false).length,fm=x=>x.toFixed(1).replace('.',',');
+  if(!F)return `<b>Sem georreferência.</b> ${withC<2?`Faltam ${2-withC} ponto${2-withC>1?'s':''} com coordenada (mínimo 2; o ideal é 4 ou mais, espalhados).`:'Os pontos estão muito juntos ou alinhados: espalhe pelo mapa.'}`;
+  let h=`<b style="color:#7cffb2">Georreferenciado</b> (${{sim:'escala e giro',afim:'afim',persp:'perspectiva'}[F.mode]}) com ${F.n} pontos · ${F.mpp.toFixed(2).replace('.',',')} m por unidade do mapa.<br>`;
+  if(F.local)h+=`<b style="color:#ffd166">Correção local ligada:</b> cada ponto cai exatamente na coordenada dele. `;
+  if(F.n<=F.dof)h+=`Com ${F.n} pontos este ajuste encaixa sempre certinho, então não dá para medir o erro. Adicione mais um para conferir.`;
+  else{const ps=G.filter(p=>p.lat!=null&&p.on!==false),w=ps.reduce((a,p)=>F.err[p.id]>F.err[a.id]?p:a);
+    h+=`${F.local?'Sem a correção, o erro médio seria de':'Erro médio:'} <b>${fm(F.rms)} m</b>. Maior: Ponto ${G.indexOf(w)+1} (${fm(F.err[w.id])} m).`;
+    if(!F.local&&F.err[w.id]>Math.max(8,2*F.rms))h+=` <span style="color:#ff9a7a">Esse parece fora: confira ou desmarque "usar".</span>`;}
+  for(const w of F.warn)h+=`<br><span style="color:#ff9a7a">⚠ ${w}</span>`;
+  for(const [a,b,dm,dg] of F.bad.slice(0,3))h+=`<br><span style="color:#ff9a7a">⚠ Pontos ${G.indexOf(a)+1} e ${G.indexOf(b)+1}: no mapa estão a ${Math.round(dm)} m, mas as coordenadas dizem ${Math.round(dg)} m. Uma delas deve estar errada (troca de número, ou o ponto no lugar errado).</span>`;
+  return h;}
+function updGeoInfo(){const F=geoFit(),st=$('#gStat');if(st)st.innerHTML=geoStatus();
+  document.querySelectorAll('[data-gerr]').forEach(el=>{const e=F?.err[el.dataset.gerr];el.textContent=e==null?'':F.local&&S.geo.pts.find(p=>p.id===el.dataset.gerr)?.on!==false?'exato':(e<.05&&F.n<=F.dof?'encaixe exato':'erro '+e.toFixed(1).replace('.',',')+' m');});
+  updGeoCur();}
+function updGeoCur(p){const F=geoFit(),q=p||geoCur,txt=F&&q?fmtLL(F.toLL(q.x,q.y).lat,F.toLL(q.x,q.y).lon):'';
+  $('#fGeo').textContent=F&&p?txt:'';const el=$('#gCur');if(el&&(p||geoCur))el.value=txt||'Georreferencie primeiro';}
+function geoTap(q){
+  if(geoQuery||isLive()){const had=!!geoCur;geoCur={x:q.x,y:q.y};renderEdit();if(!had)renderProps();else updGeoCur();return;}
+  snapshot();const g={id:nid('g'),x:f(q.x),y:f(q.y),lat:null,lon:null,on:true};S.geo.pts.push(g);sel={k:'g',id:g.id};renderEdit();renderProps();save();
+  setTimeout(()=>$('#gIn_'+g.id)?.focus(),0);}
+function geoProps(){const G=S.geo.pts,F=geoFit();
+  if(isLive())return `<div id="gStat" class="mute" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.45">${geoStatus()}</div><p class="mute" style="margin:0 0 6px">Toque em qualquer lugar para ver a coordenada.</p><div class="row2"><input type="text" id="gCur" readonly value="${geoCur?fmtLL(F.toLL(geoCur.x,geoCur.y).lat,F.toLL(geoCur.x,geoCur.y).lon):''}" placeholder="Toque no mapa" style="font-family:ui-monospace,monospace;flex:1"><button id="gCopy">Copiar</button></div>`;
+  return `<p class="mute" style="margin-top:0">Toque num ponto que você reconhece na imagem (ex.: o alfinete do Google Earth, uma esquina) e cole a coordenada copiada do Google Maps/Earth.</p>
+  <div id="gStat" class="mute" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.45">${geoStatus()}</div>`+
+  (G.length?G.map((p,i)=>`<div class="gpt" data-gid="${p.id}" style="border:1px solid ${sel?.k==='g'&&sel.id===p.id?'var(--acc)':'var(--line)'};border-radius:8px;padding:8px;margin-bottom:8px;${p.on===false?'opacity:.55':''}">
+     <div class="row2" style="justify-content:space-between;margin-bottom:6px"><b>Ponto ${i+1}</b><span class="mute" data-gerr="${p.id}"></span>
+       <label class="row2 mute"><input type="checkbox" data-gon="${p.id}" ${p.on!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">usar</label><button data-gdel="${p.id}" class="danger" title="Apagar ponto">×</button></div>
+     <input type="text" id="gIn_${p.id}" data-gll="${p.id}" value="${p.lat!=null?fmtLL(p.lat,p.lon):''}" placeholder="Cole: -15.123456, -47.654321" spellcheck="false" autocomplete="off" style="font-family:ui-monospace,monospace${p.lat==null?';border-color:#ffb020':''}"></div>`).join('')
+   :'<p class="mute">Nenhum ponto ainda.</p>')+
+  `<p class="mute" style="margin:4px 0 6px">Tipo de ajuste</p><div class="row2" id="gMode" style="margin-bottom:6px">${[['sim','Escala e giro (recomendado)'],['afim','Afim'],['persp','Perspectiva']].map(([k,n])=>`<button data-gmode="${k}" class="${(S.geo.mode||'sim')===k?'on':''}">${n}</button>`).join('')}</div>
+  <p class="mute" style="margin:0 0 8px;font-size:12px">Escala e giro não deforma o print, que é o certo para imagem do Google. Afim e perspectiva só para casos especiais; se deformarem demais, o app volta sozinho para escala e giro.</p>`+
+  `<label class="row2 mute" style="margin:4px 0 6px" title="Folha de borracha: corrige a distorção do relevo e da perspectiva do Google Earth"><input type="checkbox" id="gLocal" ${S.geo.local?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Correção local (cada ponto exato)</label>
+  <p class="mute" style="margin:0 0 8px;font-size:12px">Para serras e prints do Google Earth. Precisa de 3 pontos ou mais, e os pontos devem estar certos, porque cada um puxa o mapa para si.</p>`+
+  `<p class="mute" style="margin:12px 0 6px">Consultar coordenada</p><label class="row2 mute" style="margin-bottom:6px"><input type="checkbox" id="gQuery" ${geoQuery?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Toque só consulta (não cria ponto)</label>
+   <div class="row2"><input type="text" id="gCur" readonly value="${geoCur&&F?fmtLL(F.toLL(geoCur.x,geoCur.y).lat,F.toLL(geoCur.x,geoCur.y).lon):''}" placeholder="${F?'Toque no mapa':'Georreferencie primeiro'}" style="font-family:ui-monospace,monospace;flex:1"><button id="gCopy">Copiar</button></div>`+(geoQuery&&geoCur?`<div class="row2" style="margin-top:8px"><button id="gFix" title="Cria um ponto de controle aqui para você colar a coordenada certa">Corrigir aqui (virar ponto de controle)</button></div>`:'')+geoOffUI();}
+function geoOffUI(){const o=S.geo.off||{lat:0,lon:0},lat=(S.geo.pts.find(p=>p.lat!=null)?.lat)||0,mN=o.lat*110540,mE=o.lon*111320*Math.cos(lat*Math.PI/180),fm=x=>Math.abs(x).toFixed(1).replace('.',',');
+  return `<p class="mute" style="margin:14px 0 6px">Ajuste fino (deslocar o mapa todo)</p>
+  <p class="mute" style="margin:0 0 8px;font-size:12px">Com "Toque só consulta" marcado, toque num lugar que você conhece, cole abaixo a coordenada real dele (do Google) e toque Calcular. O app desloca todas as coordenadas para bater.</p>
+  <div class="row2"><input type="text" id="gTrue" placeholder="Coordenada real do lugar tocado" spellcheck="false" autocomplete="off" style="font-family:ui-monospace,monospace;flex:1"><button id="gOffCalc">Calcular</button></div>`+
+  (o.lat||o.lon?`<div class="row2" style="margin-top:8px;justify-content:space-between"><span class="mute" style="font-size:12px">Deslocamento: ${fm(mN)} m ${mN>=0?'norte':'sul'}, ${fm(mE)} m ${mE>=0?'leste':'oeste'}<br>(lat ${o.lat>=0?'+':''}${o.lat.toFixed(6)}, lon ${o.lon>=0?'+':''}${o.lon.toFixed(6)})</span><button id="gOffZero">Zerar</button></div>`:'');}
+function geoMarks(k){let h='';const F=geoFit();
+  S.geo.pts.forEach((p,i)=>{const on=p.on!==false,c=!on?'#9aa0aa':p.lat==null?'#ffb020':'#7cffb2',s=(penMode?1.4:1)/k,isS=sel?.k==='g'&&sel.id===p.id;
+    h+=`<g pointer-events="none"><circle cx="${p.x}" cy="${p.y}" r="${11*s}" fill="none" stroke="#14171d" stroke-width="${4*s}"/><circle cx="${p.x}" cy="${p.y}" r="${11*s}" fill="none" stroke="${isS?'#a98bff':c}" stroke-width="${2.2*s}"/>
+      <path d="M${p.x-16*s} ${p.y}H${p.x-4*s}M${p.x+4*s} ${p.y}H${p.x+16*s}M${p.x} ${p.y-16*s}V${p.y-4*s}M${p.x} ${p.y+4*s}V${p.y+16*s}" stroke="${isS?'#a98bff':c}" stroke-width="${1.6*s}"/>
+      <text x="${p.x+13*s}" y="${p.y-13*s}" font-size="${13*s}" font-weight="700" fill="${c}" stroke="#14171d" stroke-width="${3*s}" paint-order="stroke">${i+1}</text></g>
+      <circle cx="${p.x}" cy="${p.y}" r="${13*s}" fill="transparent" data-k="gp" data-id="${p.id}" style="cursor:move"/>`;});
+  if(geoCur&&(geoQuery||isLive()))h+=`<circle cx="${geoCur.x}" cy="${geoCur.y}" r="${6/k}" fill="#ffd166" stroke="#14171d" stroke-width="${2/k}" pointer-events="none"/>`;
+  return h;}
+/* exportação geográfica */
+const llOf=(F,q)=>{const o=F.toLL(q.x,q.y);return [+o.lon.toFixed(7),+o.lat.toFixed(7)];};
+function waterPoly(w){const segs=curvePts(w.pts,true),out=[{...w.pts[0]}];segs.forEach(sg=>{const L=Math.hypot(sg[3].x-sg[0].x,sg[3].y-sg[0].y),N=Math.max(4,Math.ceil(L/4));for(let k=1;k<=N;k++)out.push(bez(sg,k/N));});return out;}
+function simplify(pl,tol=.6){if(pl.length<3)return pl;const out=[pl[0]];for(let i=1;i<pl.length-1;i++){const a=out[out.length-1],b=pl[i],c=pl[i+1];
+  const d=Math.abs((c.x-a.x)*(a.y-b.y)-(a.x-b.x)*(c.y-a.y))/(Math.hypot(c.x-a.x,c.y-a.y)||1);if(d>tol)out.push(b);}out.push(pl[pl.length-1]);return out;}
+function geoFeatures(){const F=geoFit();if(!F){toast('Georreferencie primeiro: ferramenta Coordenadas (G)');setTool('geo');return null;}
+  const L=pl=>simplify(pl).map(q=>llOf(F,q)),ring=pts=>{const r=pts.map(q=>llOf(F,q));if(area(pts)>0)r.reverse();r.push(r[0]);return r;},out=[];
+  streetGroups().forEach(g=>{const ch=chainOf(g),pls=ch?[chainPoly(ch)]:g.map(polyOf),name=(g[0].name||'').trim();
+    out.push({camada:'ruas',props:{nome:name,tipos:g.map(x=>x.type||'rua').join(',')},geom:pls.length===1?{type:'LineString',coordinates:L(pls[0])}:{type:'MultiLineString',coordinates:pls.map(L)}});});
+  (S.waters||[]).forEach(w=>out.push({camada:'hidrografia',props:{nome:w.name||'',tipo:w.kind},geom:{type:'LineString',coordinates:L(waterPoly(w))}}));
+  S.blocks.forEach(b=>{const c=centroid(b.pts),ho=hoodOf(c),cl=F.toLL(c.x,c.y);
+    out.push({camada:'quarteiroes',props:{numero:b.num??null,bairro:ho?ho.name:null,centro_lat:+cl.lat.toFixed(7),centro_lon:+cl.lon.toFixed(7)},geom:{type:'Polygon',coordinates:[ring(b.pts)]}});});
+  S.hoods.forEach(h=>out.push({camada:'bairros',props:{nome:h.name,cor:h.color},geom:{type:'Polygon',coordinates:[ring(h.pts)]}}));
+  return {F,out};}
+function exportGeoJSON(){const r=geoFeatures();if(!r)return;
+  const fc={type:'FeatureCollection',name:'mapa',features:r.out.map(o=>({type:'Feature',properties:{camada:o.camada,...o.props},geometry:o.geom}))};
+  download(`mapa-${stamp()}.geojson`,new Blob([JSON.stringify(fc)],{type:'application/geo+json'}));}
+function exportKML(){const r=geoFeatures();if(!r)return;
+  const co=cs=>cs.map(c=>c[0]+','+c[1]+',0').join(' '),kc=hex=>{const h=(hex||'#888888').replace('#','');return h.slice(4,6)+h.slice(2,4)+h.slice(0,2);};
+  const geomK=g=>g.type==='LineString'?`<LineString><tessellate>1</tessellate><coordinates>${co(g.coordinates)}</coordinates></LineString>`:
+    g.type==='MultiLineString'?`<MultiGeometry>${g.coordinates.map(c=>`<LineString><tessellate>1</tessellate><coordinates>${co(c)}</coordinates></LineString>`).join('')}</MultiGeometry>`:
+    `<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${co(g.coordinates[0])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+  const nm=o=>o.camada==='quarteiroes'?('Quarteirão '+(o.props.numero??'')).trim():(o.props.nome||({ruas:'Rua sem nome',hidrografia:'Córrego'}[o.camada]||''));
+  const st=o=>o.camada==='ruas'?'#r':o.camada==='hidrografia'?'#w':o.camada==='quarteiroes'?'#q':'';
+  const folder=(c,t)=>{const fs=r.out.filter(o=>o.camada===c);return fs.length?`<Folder><name>${t}</name>${fs.map(o=>`<Placemark><name>${esc(nm(o))}</name>${o.camada==='bairros'?`<Style><LineStyle><color>ff${kc(o.props.cor)}</color><width>2</width></LineStyle><PolyStyle><color>55${kc(o.props.cor)}</color></PolyStyle></Style>`:`<styleUrl>${st(o)}</styleUrl>`}${geomK(o.geom)}</Placemark>`).join('')}</Folder>`:'';};
+  const cps=S.geo.pts.filter(p=>p.lat!=null).map(p=>`<Placemark><name>Ponto ${S.geo.pts.indexOf(p)+1}</name><description>Erro: ${(r.F.err[p.id]||0).toFixed(1)} m</description><Point><coordinates>${p.lon},${p.lat},0</coordinates></Point></Placemark>`).join('');
+  const k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Mapa ${stamp()}</name>
+<Style id="r"><LineStyle><color>ff66d1ff</color><width>3</width></LineStyle></Style><Style id="w"><LineStyle><color>ffd68f4f</color><width>3</width></LineStyle></Style>
+<Style id="q"><LineStyle><color>ffffffff</color><width>1.5</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+${folder('bairros','Bairros')}${folder('quarteiroes','Quarteirões')}${folder('hidrografia','Hidrografia')}${folder('ruas','Ruas')}<Folder><name>Pontos de controle</name>${cps}</Folder></Document></kml>`;
+  download(`mapa-${stamp()}.kml`,new Blob([k],{type:'application/vnd.google-earth.kml+xml'}));}
+function bounds(){const pts=[...Object.values(S.nodes),...S.hoods.flatMap(h=>h.pts),...(S.waters||[]).flatMap(w=>w.pts)];
+  if(S.img&&mode!=='final'){pts.push({x:S.img.x,y:S.img.y},{x:S.img.x+S.img.w,y:S.img.y+S.img.h});}
+  return pts;}
+function fitTo(pts,maxK=4){if(!pts.length)return;const r=svg.getBoundingClientRect();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  pts.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);});
+  const w=Math.max(x1-x0,50),h=Math.max(y1-y0,50),k=Math.min(maxK,.9*Math.min(r.width/w,r.height/h));
+  view.k=k;view.x=r.width/2-(x0+x1)/2*k;view.y=r.height/2-(y0+y1)/2*k;setView();}
+function fit(){fitTo(bounds(),4);}
+
+/* ---------- arquivos ---------- */
+$('#bImg').onclick=()=>$('#fImg').click();
+$('#fImg').onchange=e=>{const file=e.target.files[0];if(!file)return;loadImageFile(file);e.target.value='';};
+function loadImageFile(file){
+  const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{snapshot();
+    S.img={src:rd.result,nw:im.naturalWidth,nh:im.naturalHeight,w:im.naturalWidth,h:im.naturalHeight,x:0,y:0,op:.85,rot:0,locked:true};
+    setMode('over');all();fit();save();toast('Imagem importada e bloqueada');};im.src=rd.result;};rd.readAsDataURL(file);
+}
+$('#stage').addEventListener('dragover',e=>e.preventDefault());
+$('#stage').addEventListener('drop',e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(!file)return;
+  if(file.type.startsWith('image/'))loadImageFile(file);else if(file.name.endsWith('.json'))openProject(file);});
+$('#bOpen').onclick=()=>$('#fProj').click();
+$('#fProj').onchange=e=>{const file=e.target.files[0];if(file)openProject(file);e.target.value='';};
+function openProject(file){file.text().then(t=>{try{const o=JSON.parse(t);if(!o.nodes||!o.streets)throw 0;snapshot();S={...blank(),...o};norm();sel=null;draw=[];all();fit();save();toast('Projeto aberto');}catch{toast('Arquivo de projeto inválido');}});}
+$('#bNew').onclick=()=>{if(S.streets.length||S.img){if(!$('#bNew').dataset.c){$('#bNew').dataset.c=1;$('#bNew').textContent='Toque de novo para confirmar';setTimeout(()=>{delete $('#bNew').dataset.c;$('#bNew').textContent='✨ Novo mapa';},3000);return;}}
+  delete $('#bNew').dataset.c;$('#bNew').textContent='✨ Novo mapa';document.body.classList.remove('menu');snapshot();S=blank();sel=null;draw=[];view={x:0,y:0,k:1};setView();all();save();toast('Mapa novo começado.',{label:'Desfazer',fn:undo});};
+
+function exportSVG(){
+  const pts=bounds().filter(Boolean);if(!Object.keys(S.nodes).length&&!(S.waters||[]).length){toast('Nada para exportar ainda');return null;}
+  const ns=Object.values(S.nodes).concat(S.hoods.flatMap(h=>h.pts),(S.waters||[]).flatMap(w=>w.pts));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;ns.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);});
+  const pad=40;x0-=pad;y0-=pad;x1+=pad;y1+=pad;
+  // opção: usar exatamente o retângulo da imagem de referência (cantos iguais aos do print)
+  const framed=$('#exFrame').checked&&S.img;let nat=null;
+  if($('#exFrame').checked&&!S.img)toast('Sem imagem de referência: exportando ao redor das ruas');
+  if(framed){const im=S.img;x0=im.x;y0=im.y;x1=im.x+im.w;y1=im.y+im.h;nat={w:im.nw,h:im.nh};
+    if(im.rot)toast(`Atenção: a imagem está girada ${im.rot}°, os cantos não batem com o norte`);}
+  const prevMode=mode;mode='final';renderMap();
+  const css=`.st-case{fill:none;stroke:#23262d;stroke-linecap:butt;stroke-linejoin:round}.st{fill:none;stroke-linecap:butt;stroke-linejoin:round}.wlbl{font:italic 600 11px Inter,Arial,sans-serif;fill:#2f6fb0;paint-order:stroke;stroke:#fff;stroke-width:3px}.lbl{font:600 11px Inter,Arial,sans-serif;fill:#2a2d35;paint-order:stroke;stroke:#fff;stroke-width:3px}.num{font:700 14px Inter,Arial,sans-serif;fill:#3b2d10;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fff8e6;stroke-width:3px}.hname{font:700 18px Inter,Arial,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;opacity:.85}`;
+  // eixos: uma linha central por rua (todos os trechos emendados), com o nome, para outros apps lerem
+  const eixos=()=>'<g id="eixos-das-ruas" fill="none" stroke="transparent" stroke-linecap="round" stroke-linejoin="round">'+streetGroups().map((g,i)=>{
+    const ch=chainOf(g),pls=ch?[chainPoly(ch)]:g.map(polyOf),name=(g[0].name||'').trim();
+    return `<g id="rua-${i+1}" data-nome="${esc(name)}" data-tipos="${esc(g.map(x=>x.type||'rua').join(','))}"><title>${esc(name||'Rua sem nome')}</title>`+
+      pls.map(pl=>`<path d="M${pl.map(q=>f(q.x)+' '+f(q.y)).join('L')}" stroke-width="${Math.max(...g.map(x=>x.w))}"/>`).join('')+'</g>';}).join('')+'</g>';
+  const F=geoFit(),geoMeta=!F?'':F.live?`<metadata id="georreferencia">${esc(JSON.stringify({versao:1,tipo:'mercator',sistema:'WGS84',projecao:'Web Mercator (EPSG:3857)',formula:'X = x + ox ; Y = y + oy ; n = 256 * 2^z ; lon = X/n*360 - 180 ; lat = atan(sinh(pi*(1 - 2*Y/n))) * 180/pi  (x,y = coordenadas deste SVG)',ox:S.live.ox,oy:S.live.oy,z:S.live.z}))}</metadata>\n`:`<metadata id="georreferencia">${esc(JSON.stringify({versao:1,tipo:F.persp?'perspectiva':'afim',sistema:'WGS84',formula:'lon = a*x + b*y + c ; lat = d*x + e*y + f  (x,y = coordenadas deste SVG)',...Object.fromEntries(Object.entries(F.deg).map(([k,v])=>[k,+v.toPrecision(12)])),perspectiva:F.persp||false,correcao_local:F.local?'thin-plate spline sobre os pontos; a fórmula afim acima é só aproximada':false,pontos:S.geo.pts.filter(p=>p.lat!=null&&p.on!==false).map(p=>({x:p.x,y:p.y,lat:p.lat,lon:p.lon})),erro_medio_m:+F.rms.toFixed(2)}))}</metadata>\n`;
+  // dados limpos para outros apps (invisíveis no desenho): quarteirões, bairros e córregos com atributos
+  const LL=(x,y)=>{if(!F)return '';const o=F.toLL(x,y);return ` data-lat="${o.lat.toFixed(7)}" data-lon="${o.lon.toFixed(7)}"`;};
+  const poly=pts=>'M'+pts.map(q=>f(q.x)+' '+f(q.y)).join('L')+'Z';
+  const centros='<g id="dados" display="none">\n<g id="dados-quarteiroes">'+S.blocks.map(b=>{const c=centroid(b.pts),ho=hoodOf(c);
+      return `<path id="quarteirao-${esc(b.id)}" d="${poly(b.pts)}" data-numero="${esc(b.num??'')}" data-bairro="${esc(ho?ho.name:'')}" data-manual="${b.manual?1:0}" data-cx="${f(c.x)}" data-cy="${f(c.y)}"${LL(c.x,c.y)}/>`;}).join('')+'</g>\n'+
+    '<g id="dados-bairros">'+S.hoods.map(h=>{const c=centroid(h.pts);return `<path id="bairro-${esc(h.id)}" d="${poly(h.pts)}" data-nome="${esc(h.name)}" data-cor="${esc(h.color)}"${LL(c.x,c.y)}/>`;}).join('')+'</g>\n'+
+    '<g id="dados-hidrografia">'+(S.waters||[]).map(w=>`<path id="agua-${esc(w.id)}" d="M${waterPoly(w).map(q=>f(q.x)+' '+f(q.y)).join('L')}" data-nome="${esc(w.name||'')}" data-tipo="${esc(w.kind)}"/>`).join('')+'</g>\n</g>\n';
+  const grp=(id,name)=>{const g=$('#'+id);return g.style.display==='none'?'':`<g id="${name}">${g.innerHTML.replace(/ data-(k|id|i)="[^"]*"/g,'').replace(/ style="cursor:[^"]*"/g,'')}</g>`;};
+  const out=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" data-formato="editor-cartografico" data-versao="1" viewBox="${f(x0)} ${f(y0)} ${f(x1-x0)} ${f(y1-y0)}" width="${nat?nat.w:Math.round(x1-x0)}" height="${nat?nat.h:Math.round(y1-y0)}">\n<style>${css}</style>\n${geoMeta}<defs>${$('#defs').innerHTML}</defs>\n<rect x="${f(x0)}" y="${f(y0)}" width="${f(x1-x0)}" height="${f(y1-y0)}" fill="#f3efe6"/>\n${grp('gHood','bairros')}\n${grp('gBlock','quarteiroes')}\n${grp('gWater','hidrografia')}\n${grp('gStreet','ruas')}\n${eixos()}\n${grp('gLabel','nomes')}\n${grp('gNum','numeracao')}\n${grp('gHname','nomes-bairros')}\n${centros}</svg>`;
+  mode=prevMode;renderMap();
+  return {text:out,w:x1-x0,h:y1-y0,nat};
+}
+async function download(name,data){
+  try{const d=await Promise.race([window.claude?.use?.('downloads'),new Promise(r=>setTimeout(()=>r(null),1500))]);
+    if(d){await d.save({filename:name,data});toast('Arquivo salvo: '+name);return;}}
+  catch(err){if(err?.code==='declined'){toast('Download cancelado');return;}}
+  const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Exportado: '+name);
+}
+const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;};
+$('#bSvg').onclick=()=>{const o=exportSVG();if(o)download(`mapa-${stamp()}.svg`,new Blob([o.text],{type:'image/svg+xml'}));};
+$('#bPng').onclick=()=>{const o=exportSVG();if(!o)return;const sc=o.nat?Math.min(o.nat.w/o.w,16000/Math.max(o.w,o.h)):Math.min(3,8000/Math.max(o.w,o.h));
+  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(o.w*sc);c.height=Math.round(o.h*sc);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>download(`mapa-${stamp()}.png`,b),'image/png');};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(o.text);};
+$('#bProj').onclick=()=>{try{localStorage.setItem(BK,Date.now());}catch{}download(`projeto-mapa-${stamp()}.json`,new Blob([JSON.stringify(S)],{type:'application/json'}));}
+$('#bLive').onclick=()=>{if(isLive()){sel={k:'img'};setTool('select');document.body.classList.remove('menu');document.body.classList.add('panel');return;}
+  const b=$('#bLive');if((S.streets.length||S.img||S.hoods.length||(S.waters||[]).length)&&!b.dataset.c){b.dataset.c=1;b.textContent='Toque de novo: começa um mapa novo';setTimeout(()=>{delete b.dataset.c;b.textContent='🛰️ Satélite ao vivo';},3000);return;}
+  delete b.dataset.c;b.textContent='🛰️ Satélite ao vivo';document.body.classList.remove('menu');startLive();};
+$('#liveRetry').onclick=()=>{$('#liveMsg').hidden=true;tileOk=0;tileBad=0;const g=$('#gImg');delete g.dataset.live;tileEls.clear();g.innerHTML='';renderTiles();clearTimeout(liveT);liveT=setTimeout(()=>{if(isLive()&&!tileOk)$('#liveMsg').hidden=false;},9000);};
+$('#bGeoJ').onclick=exportGeoJSON;$('#bKml').onclick=exportKML;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
+let penHinted=false;
+function updActbar(){$('#actbar').classList.toggle('show',draw.length>0&&(isDraw()));}
+$('#aUndo').onclick=()=>{draw.pop();hover=null;renderEdit();};
+$('#aOk').onclick=()=>finishDraw();
+$('#aCancel').onclick=()=>{draw=[];hover=null;renderEdit();};
+$('#zIn').onclick=()=>zoomBy(1.4);$('#zOut').onclick=()=>zoomBy(1/1.4);$('#zFit').onclick=()=>fit();
+function setPen(on){penMode=on;document.body.classList.toggle('pen',on);$('#bPen').classList.toggle('on',on);
+  try{localStorage.setItem('editor-cartografico-pen',on?'1':'');}catch{}setTool(tool);}
+$('#bPen').onclick=()=>{setPen(!penMode);toast(penMode?'Modo S Pen: a caneta desenha, o dedo arrasta e dá zoom':'Modo S Pen desligado');};
+try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}catch{}
+$('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
+$('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.toggle('panel');};
+$('#sideClose').onclick=()=>document.body.classList.remove('panel');
+$('#bMenu').onclick=e=>{e.stopPropagation();document.body.classList.remove('panel');document.body.classList.toggle('menu');};
+$('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='bNew'&&b.id!=='bLive')document.body.classList.remove('menu');});
+svg.addEventListener('pointerdown',()=>document.body.classList.remove('menu'),true);
+document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('#menu,#bMenu'))document.body.classList.remove('menu');});
+const hasContent=()=>!!(S.streets.length||S.hoods.length||S.blocks.length||(S.waters||[]).length||S.img||isLive()||(S.geo?.pts||[]).length);
+function showWelcome(){const c=hasContent();$('#wCont').hidden=!c;const w=$('#wLive');delete w.dataset.c;w.textContent=c?'🛰️ Começar um mapa novo da cidade':'🛰️ Começar o mapa da minha cidade';$('#welcome').hidden=false;}
+const hideWelcome=()=>{$('#welcome').hidden=true;};
+$('#wCont').onclick=hideWelcome;
+$('#wLive').onclick=()=>{const w=$('#wLive');if(hasContent()&&!w.dataset.c){w.dataset.c=1;w.textContent='Toque de novo: o mapa atual será trocado (dá para desfazer)';return;}hideWelcome();startLive();};
+$('#wOpen').onclick=()=>{hideWelcome();$('#fProj').click();};
+$('#wDemo').onclick=()=>{hideWelcome();snapshot();sample();norm();sel=null;draw=[];setMode('over');setTool('select');all();requestAnimationFrame(fit);toast('Este é um mapa de exemplo, inventado.');};
+$('#welcome').addEventListener('click',e=>{if(e.target.id==='welcome'&&hasContent())hideWelcome();});
+function buildHelp(){const T=forMouse,tc=touchUI();
+  $('#helpBody').innerHTML=`<h3>1. Comece pelo satélite</h3><p>Abra o <b>☰ Menu</b> e toque em <b>🛰️ Satélite ao vivo</b>. Escreva o nome da cidade e toque em <b>Procurar</b>.</p>
+  <h3>2. Desenhe com as ferramentas</h3><p class="mute" style="color:var(--mute)">Ficam ${tc&&innerWidth<=700?'na barra de baixo':'na barra da esquerda'}.</p>${TOOLS.map(t=>`<div class="htool"><svg viewBox="0 0 24 24">${t.ic}</svg><div><b>${t.lb}</b>: ${esc(T(t.hd))}</div></div>`).join('')}
+  <h3>3. Mover e aproximar</h3><p>${tc?'Arraste com um dedo para mover. Abra e feche dois dedos para aproximar e afastar.':'Arraste o fundo para mover. Use a rodinha do mouse para aproximar e afastar.'} Os botões <b>+</b> e <b>−</b> também funcionam.</p>
+  <h3>4. Errou?</h3><p>Toque em <b>↶</b> (Desfazer), lá em cima, quantas vezes quiser.</p>
+  <h3>5. Mudar nome, número ou cor</h3><p>Use <b>Editar</b>, toque na rua, quarteirão ou bairro, e depois em <b>Opções</b>${tc&&innerWidth<=700?'':' (painel da direita)'}.</p>
+  <h3>6. Guardar o mapa</h3><p>O app guarda sozinho neste aparelho: veja o <b>✓ Salvo</b> no canto do mapa. Para não perder, ou levar para outro aparelho: <b>☰ Menu → 💾 Guardar cópia do mapa</b>. Para abrir de novo: <b>☰ Menu → 📂 Abrir mapa guardado</b>.</p>
+  <h3>7. Mandar para outros apps</h3><p><b>Imagem (PNG)</b> para ver, imprimir ou mandar no WhatsApp. <b>SVG</b> para o app das ovitrampas. <b>KML</b> para abrir no Google Earth.</p>`;}
+const showHelp=()=>{buildHelp();$('#welcome').hidden=true;$('#help').hidden=false;document.body.classList.remove('menu');};
+const hideHelp=()=>{$('#help').hidden=true;if(!hasContent())showWelcome();};
+$('#bHelp').onclick=showHelp;$('#bHelp2').onclick=showHelp;$('#wHelp').onclick=showHelp;$('#hClose').onclick=hideHelp;$('#hOk').onclick=hideHelp;
+$('#help').addEventListener('click',e=>{if(e.target.id==='help')hideHelp();});
+$('#bHome').onclick=()=>{document.body.classList.remove('menu');showWelcome();};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#help').hidden)hideHelp();else if(!$('#welcome').hidden&&hasContent())hideWelcome();}});
+
+
+/* ---------- salvamento local (IndexedDB) ---------- */
+let db=null;
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('editor-cartografico',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});}
+let saveT=null;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,500);}
+function save(manual){
+  clearTimeout(saveT);const data=JSON.stringify(S);
+  try{if(db){const tx=db.transaction('p','readwrite');tx.objectStore('p').put(data,'atual');tx.oncomplete=()=>mark(manual);tx.onerror=()=>$('#fSave').textContent='Falha ao salvar';}
+    else{localStorage.setItem('editor-cartografico',data);mark(manual);}}catch{$('#fSave').textContent='Sem armazenamento local';}
+}
+let backupAsked=false;const BK='editor-cartografico-copia';
+function mark(manual){const d=new Date();$('#saveChip').textContent='✓ Salvo '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  let last=0;try{last=+localStorage.getItem(BK)||0;}catch{}
+  if(!backupAsked&&S.streets.length>=3&&Date.now()-last>2*3600e3){backupAsked=true;setTimeout(()=>toast('Dica: guarde uma cópia do mapa no aparelho, para não perder nada.',{label:'Guardar cópia',fn:()=>$('#bProj').click()},10000),1500);}$('#fSave').textContent=`Salvo localmente às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;if(manual)toast('Projeto salvo neste navegador');}
+async function load(){
+  db=await openDB();let data=null;
+  try{if(db)data=await new Promise(r=>{const q=db.transaction('p').objectStore('p').get('atual');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});
+    if(!data)data=localStorage.getItem('editor-cartografico');}catch{}
+  if(data){try{S={...blank(),...JSON.parse(data)};}catch{}}else S=blank();norm();
+  try{if(localStorage.getItem('editor-cartografico-pen'))setPen(true);}catch{}
+  setTool('select');setMode('over');all();requestAnimationFrame(fit);
+  if(!hasContent())showWelcome();
+}
+
+/* ---------- exemplo inicial ---------- */
+function sample(){
+  const s=blank();
+  // imagem de referência de exemplo gerada (lotes vistos de cima)
+  const W=900,H=620;let r='';const rnd=(i)=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
+  for(let i=0;i<220;i++){const x=rnd(i)*W,y=rnd(i+500)*H,w=24+rnd(i+900)*36,h=20+rnd(i+1300)*30,c=['#6b6a52','#5d6248','#7b7458','#8a7a62','#6e5c4a'][i%5];
+    r+=`<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${c}" transform="rotate(-18 ${x.toFixed(0)} ${y.toFixed(0)})"/>`;}
+  const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#4c5643"/><path d="M180 140 L520 60 L800 240 L760 470 L430 580 L120 450Z" fill="#8a7660" opacity=".55"/>${r}</svg>`);
+  s.img={src,nw:W,nh:H,w:W,h:H,x:0,y:0,op:.85,rot:0,locked:true};
+  const N=[[200,190],[330,120],[520,80],[640,170],[260,280],[440,250],[600,280],[720,300],[240,420],[400,400],[560,390],[700,420],[380,520],[560,500],[60,560],[860,330]];
+  N.forEach((p,i)=>s.nodes['n'+(i+1)]={x:p[0],y:p[1]});s.seq=40;
+  const st=[['Avenida Central',[15,9,10,11,12,16],10],['Rua das Palmeiras',[1,2,3,4],8],['Rua do Comércio',[1,5,9,13],8],['Rua São José',[2,6,10],7],['Rua Boa Vista',[3,7,11,14],7],
+    ['Travessa Lima',[5,6,7,8],6],['Rua Nova',[4,8,12],7],['Rua da Igreja',[13,14,12],7]];
+  s.streets=st.map(([name,ns,w],i)=>({id:'s'+(i+1),name,nodes:ns.map(n=>'n'+n),w,color:'#ffffff',smooth:true}));
+  s.hoods=[{id:'h1',name:'Centro',color:'#f4a261',pts:[{x:180,y:170},{x:470,y:90},{x:480,y:420},{x:220,y:430}]},
+           {id:'h2',name:'Jardim Leste',color:'#2a9d8f',pts:[{x:480,y:70},{x:680,y:150},{x:740,y:440},{x:480,y:420}]}];
+  S=s;setTimeout(()=>{quiet=true;detectBlocks();undoS=[];autoNumber();undoS=[];quiet=false;},50);
+  return s;
+}
+
+let quiet=false;
+function toast(m,act,ms){if(quiet)return;const t=$('#toast');t.innerHTML='';const sp=document.createElement('span');sp.textContent=m;t.appendChild(sp);
+  if(act){const b=document.createElement('button');b.textContent=act.label;b.onclick=()=>{t.classList.remove('show','act');act.fn();};t.appendChild(b);}
+  t.classList.toggle('act',!!act);t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show','act'),ms||(act?6500:2400));}
+new ResizeObserver(()=>setView()).observe(svg);
+load();
+}
+</script>
+</body>
+</html>
