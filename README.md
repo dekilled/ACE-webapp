@@ -10,8 +10,8 @@ Prioridade absoluta: **não perder dados**.
 
 ## Etapas
 1. [x] Modelo de dados, índices e testes unitários (`packages/core`)
-2. [ ] Banco, mapa, georreferência e áreas
-3. [ ] Visitas e leituras no PC
+2. [~] Banco, mapa, georreferência e áreas: telas básicas em `apps/ovitrampa` (dados no aparelho, mapa do editor, áreas de 200 m)
+3. [~] Visitas e leituras: cadastro/instalação, coleta, contagem de ovos e identificação de espécie (básico)
 4. [ ] Mapa de calor, painel geral e ranking
 5. [ ] Backup, restauração, PDF e CSV
 
@@ -20,6 +20,15 @@ Prioridade absoluta: **não perder dados**.
 - Armadilha perdida/quebrada/seca = **sem dado** (nunca zero). Área sem leitura = roxa.
 - Ciclo configurável (provisório: 14 dias). Faixas de cor configuráveis (a confirmar com a equipe).
 - Histórico nunca é apagado: ovitrampas são desativadas, instalações são encerradas.
+
+## App (telas de preenchimento)
+```
+npm install
+npm run app        # abre em http://localhost:5173
+npm run app:build  # gera apps/ovitrampa/dist
+```
+Telas: Resumo (IPO, IDO, IMO por ciclo e por bairro), Armadilhas (cadastro, troca de casa, histórico), Coleta, Laboratório, Mapa e Ajustes (ciclo, prazo da palheta, cópia de segurança).
+Os dados ficam no aparelho (IndexedDB) até a troca por SQLite no Electron; a cópia de segurança junta registros sem apagar nada.
 
 ## Testes
 ```

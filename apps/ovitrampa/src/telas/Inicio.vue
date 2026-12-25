@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { corDe, variacao, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, resumirEspecies } from '@ovitrampa/core';
+import { loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo } from '../dados/loja';
+import { dataBR, fmtNum, hojeISO } from '../util';
+
+const emit = defineEmits<{ ir: [aba: string] }>();
+const indice = ref(cicloAtual().indice);
+const ciclo = computed(() => cicloPorIndice(indice.value));
+const anterior = computed(() => cicloPorIndice(indice.value - 1));
+const ind = computed(() => indicesDoCiclo(ciclo.value));
+const indAnt = computed(() => indicesDoCiclo(anterior.value).geral);
+const ehAtual = computed(() => indice.value === cicloAtual().indice);
+
+const vencidas = computed(() => loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && (vencimentoDaPalheta(o.id) ?? '9') < hojeISO()).length);
+const aContar = computed(() => coletasAguardandoContagem().length);
+const diasSemBackup = computed(() => (loja.ultimoBackup ? Math.floor((Date.now() - new Date(loja.ultimoBackup).getTime()) / 86_400_000) : null));
+const temDados = computed(() => loja.visitas.length > 0);
+
+const especies = computed(() => {
+  const ids = new Set(amostrasDoCiclo(ciclo.value).map((a) => a.visitaId).filter(Boolean));
+  const leit = loja.leituras.filter((l) => ids.has(l.visitaId)).map((l) => l.id);
+  return resumirEspecies(loja.analises.filter((a) => leit.includes(a.leituraId)));
+});
+
+function seta(atual: number | null, ant: number | null) {
+  const v = variacao(atual, ant);
+  if (!v || v.absoluta === 0) return '';
+  return v.absoluta > 0 ? `▲ ${fmtNum(Math.abs(v.absoluta))}` : `▼ ${fmtNum(Math.abs(v.absoluta))}`;
+}
+const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+</script>
+
+<template>
+  <section>
+    <div v-if="vencidas || aContar || (temDados && (diasSemBackup === null || diasSemBackup >= 7)) || !loja.mapa" class="avisos">
+      <button v-if="!loja.mapa" class="aviso" @click="emit('ir', 'mapa')">🗺️ Importe o mapa da cidade para marcar as armadilhas no lugar certo.</button>
+      <button v-if="vencidas" class="aviso vermelho" @click="emit('ir', 'coleta')">⏰ {{ vencidas }} armadilha(s) com a palheta vencida. Ver coletas.</button>
+      <button v-if="aContar" class="aviso" @click="emit('ir', 'laboratorio')">🥚 {{ aContar }} palheta(s) esperando a contagem de ovos.</button>
+      <button v-if="temDados && (diasSemBackup === null || diasSemBackup >= 7)" class="aviso" @click="emit('ir', 'ajustes')">
+        💾 {{ diasSemBackup === null ? 'Você ainda não fez nenhuma cópia de segurança.' : `Última cópia de segurança há ${diasSemBackup} dias.` }} Fazer agora.</button>
+    </div>
+
+    <div class="cartao">
+      <div class="ciclo-nav">
+        <button class="secundario" aria-label="Ciclo anterior" @click="indice--">◀</button>
+        <div><b>{{ ehAtual ? 'Ciclo atual' : 'Ciclo' }}</b><br>{{ dataBR(ciclo.inicio) }} a {{ dataBR(ciclo.fim) }}</div>
+        <button class="secundario" aria-label="Próximo ciclo" :disabled="ehAtual" @click="indice++">▶</button>
+      </div>
+      <div class="indices">
+        <div class="ind"><span>IPO</span><b>{{ ind.geral.ipo === null ? 'sem dado' : fmtNum(ind.geral.ipo) + '%' }}</b><small>armadilhas com ovos</small><em>{{ seta(ind.geral.ipo, indAnt.ipo) }}</em></div>
+        <div class="ind"><span>IDO</span><b>{{ fmtNum(ind.geral.ido) }}</b><small>ovos por armadilha positiva</small><em>{{ seta(ind.geral.ido, indAnt.ido) }}</em></div>
+        <div class="ind"><span>IMO</span><b>{{ fmtNum(ind.geral.imo) }}</b><small>ovos por armadilha examinada</small><em>{{ seta(ind.geral.imo, indAnt.imo) }}</em></div>
+      </div>
+      <p class="dica">
+        Examinadas: <b>{{ ind.geral.examinadas }}</b> · com ovos: <b>{{ ind.geral.positivas }}</b> · total de ovos: <b>{{ ind.geral.totalOvos }}</b> ·
+        sem dado (perdida, quebrada, seca): <b>{{ ind.geral.semDado }}</b> · pendentes: <b>{{ ind.geral.pendentes }}</b>
+      </p>
+      <p v-if="especies.identificadas" class="dica">Espécies identificadas no ciclo: <i>Ae. aegypti</i> <b>{{ especies.aegypti }}</b> · <i>Ae. albopictus</i> <b>{{ especies.albopictus }}</b> · outras <b>{{ especies.outras }}</b> ({{ especies.larvasExaminadas }} larvas examinadas)</p>
+    </div>
+
+    <div class="cartao">
+      <h3>Por bairro</h3>
+      <p v-if="!bairros.length" class="dica">Sem armadilhas instaladas neste ciclo.</p>
+      <table v-else class="tabela">
+        <thead><tr><th>Bairro</th><th>IPO</th><th>IDO</th><th>IMO</th><th>Examinadas</th></tr></thead>
+        <tbody>
+          <tr v-for="[nome, i] in bairros" :key="nome">
+            <td><span class="bola" :style="{ background: corDe(i.imo) }" />{{ nome }}</td>
+            <td>{{ i.ipo === null ? 'sem dado' : fmtNum(i.ipo) + '%' }}</td><td>{{ fmtNum(i.ido) }}</td><td>{{ fmtNum(i.imo) }}</td>
+            <td>{{ i.examinadas }}<span v-if="i.pendentes" class="dica"> (+{{ i.pendentes }} pend.)</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="legenda">
+        <span v-for="fx in FAIXAS_PADRAO" :key="fx.rotulo"><span class="bola" :style="{ background: fx.cor }" />{{ fx.rotulo }}</span>
+        <span><span class="bola" :style="{ background: COR_SEM_DADO }" />{{ ROTULO_SEM_DADO }}</span>
+      </div>
+      <p class="dica">Cor pelo IMO (ovos por armadilha). As faixas são provisórias, a confirmar com a equipe.</p>
+    </div>
+  </section>
+</template>

@@ -3,9 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "description": "Sistema de ovitrampas (Botumirim/MG): PC (Electron) e celular (Capacitor)",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/ovitrampa"
+  ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "app": "npm run dev -w @ovitrampa/app",
+    "app:build": "npm run build -w @ovitrampa/app"
   }
 }

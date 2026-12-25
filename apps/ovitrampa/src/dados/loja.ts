@@ -1,0 +1,352 @@
+/**
+ * Estado do app e as ações de preenchimento. As regras vêm de @ovitrampa/core;
+ * aqui só se junta tudo e se grava no aparelho.
+ */
+import { reactive } from 'vue';
+import {
+  importarMapaSvg, localizarQuarteirao, verificarEspacamento, validarInstalacao, encerrarInstalacao,
+  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO,
+  type Bairro, type Ovitrampa, type Instalacao, type Visita, type Leitura, type AnaliseLab,
+  type MapaImportado, type CicloConfig, type Ciclo, type SituacaoVisita, type Amostra, type Indices,
+  type MotivoFimInstalacao, type SituacaoAnalise, type ConflitoEspacamento,
+} from '@ovitrampa/core';
+import { COLECOES, gravar, gravarChave, lerChave, lerTodos, pedirArmazenamentoPersistente, type Colecao } from './banco';
+import { agoraISO, hojeISO, novoId, somarDias } from '../util';
+
+export interface Configuracao {
+  ciclo: CicloConfig;
+  /** Dias até a palheta precisar ser recolhida (a confirmar com a equipe). */
+  prazoPalhetaDias: number;
+  agentePadrao: string;
+  analistaPadrao: string;
+  dispositivoId: string;
+  proximoCodigo: number;
+}
+
+const CONFIG_PADRAO = (): Configuracao => ({
+  ciclo: { ...CICLO_PADRAO }, prazoPalhetaDias: 5, agentePadrao: '', analistaPadrao: '', dispositivoId: novoId(), proximoCodigo: 1,
+});
+
+type Registros = { bairros: Bairro[]; ovitrampas: Ovitrampa[]; instalacoes: Instalacao[]; visitas: Visita[]; leituras: Leitura[]; analises: AnaliseLab[] };
+
+export const loja = reactive({
+  pronto: false,
+  erroCarregar: '',
+  bairros: [] as Bairro[],
+  ovitrampas: [] as Ovitrampa[],
+  instalacoes: [] as Instalacao[],
+  visitas: [] as Visita[],
+  leituras: [] as Leitura[],
+  analises: [] as AnaliseLab[],
+  config: CONFIG_PADRAO(),
+  mapaSvg: '',
+  mapa: null as MapaImportado | null,
+  ultimoBackup: '' as string,
+});
+
+// ---------- carregar e gravar ----------
+
+export async function carregar(): Promise<void> {
+  try {
+    for (const c of COLECOES) (loja as unknown as Registros)[c] = (await lerTodos(c)) as never;
+    loja.config = { ...CONFIG_PADRAO(), ...((await lerChave<Configuracao>('config')) ?? {}) };
+    await gravarChave('config', loja.config);
+    loja.ultimoBackup = (await lerChave<string>('ultimoBackup')) ?? '';
+    const svg = await lerChave<string>('mapaSvg');
+    if (svg) { loja.mapaSvg = svg; try { loja.mapa = importarMapaSvg(svg); } catch { loja.mapa = null; } }
+    void pedirArmazenamentoPersistente();
+    loja.pronto = true;
+  } catch (e) {
+    loja.erroCarregar = (e as Error).message;
+  }
+}
+
+/** Grava um registro novo ou alterado, com o rastreio (quando, em que aparelho). */
+async function salvar<T extends { id: string; criadoEm?: string; atualizadoEm?: string; dispositivoId?: string }>(c: Colecao, obj: T): Promise<T> {
+  const agora = agoraISO();
+  const reg = { ...obj, criadoEm: obj.criadoEm || agora, atualizadoEm: agora, dispositivoId: loja.config.dispositivoId } as T;
+  await gravar(c, reg);
+  const lista = (loja as unknown as Registros)[c] as unknown as T[];
+  const i = lista.findIndex((x) => x.id === reg.id);
+  if (i >= 0) lista[i] = reg; else lista.push(reg);
+  return reg;
+}
+
+export async function salvarConfig(parcial: Partial<Configuracao>): Promise<void> {
+  loja.config = { ...loja.config, ...parcial };
+  await gravarChave('config', loja.config);
+}
+
+// ---------- mapa ----------
+
+export async function importarMapa(texto: string): Promise<MapaImportado> {
+  const mapa = importarMapaSvg(texto); // lança erro com mensagem clara se o arquivo não servir
+  for (const b of mapa.bairros) {
+    if (b.nome && !loja.bairros.some((x) => x.nome.toLowerCase() === b.nome.toLowerCase()))
+      await salvar('bairros', { id: novoId(), nome: b.nome } as Bairro);
+  }
+  loja.mapaSvg = texto;
+  loja.mapa = mapa;
+  await gravarChave('mapaSvg', texto);
+  return mapa;
+}
+
+export function bairroPorNome(nome: string): Bairro | undefined {
+  return loja.bairros.find((b) => b.nome.toLowerCase() === nome.trim().toLowerCase());
+}
+
+export async function garantirBairro(nome: string): Promise<Bairro> {
+  return bairroPorNome(nome) ?? (await salvar('bairros', { id: novoId(), nome: nome.trim() } as Bairro));
+}
+
+export const nomeBairro = (id: string) => loja.bairros.find((b) => b.id === id)?.nome ?? '—';
+
+/** Sugere bairro e quarteirão pela posição, usando o mapa importado. */
+export function sugerirLocal(lat: number, lng: number): { bairro: string; quarteirao: string } | null {
+  if (!loja.mapa) return null;
+  const q = localizarQuarteirao(loja.mapa, lat, lng);
+  return q ? { bairro: q.bairro, quarteirao: q.numero } : null;
+}
+
+export function conflitosEspacamento(lat: number, lng: number, ignorarId?: string): (ConflitoEspacamento & { codigo: string })[] {
+  const ativas = loja.ovitrampas.filter((o) => o.ativa && o.id !== ignorarId);
+  return verificarEspacamento({ lat, lng }, ativas).map((c) => ({ ...c, codigo: ativas.find((o) => o.id === c.id)?.codigo ?? '' }));
+}
+
+// ---------- consultas ----------
+
+export const ovitrampa = (id: string) => loja.ovitrampas.find((o) => o.id === id);
+export const instalacaoAtual = (ovId: string) =>
+  loja.instalacoes.filter((i) => i.ovitrampaId === ovId && !i.dataFim).sort((a, b) => b.dataInstalacao.localeCompare(a.dataInstalacao))[0];
+export const visitasDe = (ovId: string) => loja.visitas.filter((v) => v.ovitrampaId === ovId).sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+export const leituraDe = (visitaId: string) => loja.leituras.find((l) => l.visitaId === visitaId);
+export const analiseDe = (leituraId: string) => loja.analises.find((a) => a.leituraId === leituraId);
+
+export function cicloAtual(): Ciclo { return cicloDe(hojeISO(), loja.config.ciclo); }
+export function cicloPorIndice(indice: number): Ciclo {
+  // anda dia a dia a partir de um ciclo conhecido até achar o índice pedido
+  let c = cicloAtual();
+  for (let guarda = 0; c.indice !== indice && guarda < 5000; guarda++)
+    c = cicloDe(c.indice < indice ? somarDias(c.fim, 1) : somarDias(c.inicio, -1), loja.config.ciclo);
+  return c;
+}
+
+const noCiclo = (iso: string, c: Ciclo) => iso.slice(0, 10) >= c.inicio && iso.slice(0, 10) <= c.fim;
+
+export function coletasNoCiclo(ovId: string, c: Ciclo): Visita[] {
+  return loja.visitas.filter((v) => v.ovitrampaId === ovId && v.tipo === 'coleta' && noCiclo(v.dataHora, c));
+}
+
+/** Quando a palheta atual precisa ser recolhida: última instalação/coleta + prazo. */
+export function vencimentoDaPalheta(ovId: string): string | null {
+  const ultima = visitasDe(ovId).find((v) => v.situacao === 'ok' || v.tipo === 'instalacao');
+  return ultima ? somarDias(ultima.dataHora, loja.config.prazoPalhetaDias) : null;
+}
+
+/** Armadilhas que estavam instaladas em algum momento do ciclo. */
+function armadilhasDoCiclo(c: Ciclo): Ovitrampa[] {
+  return loja.ovitrampas.filter((o) => loja.instalacoes.some((i) =>
+    i.ovitrampaId === o.id && i.dataInstalacao.slice(0, 10) <= c.fim && (!i.dataFim || i.dataFim.slice(0, 10) >= c.inicio)));
+}
+
+export interface AmostraDoCiclo extends Amostra { ovitrampaId: string; bairro: string; quarteirao: string; visitaId?: string }
+
+/** Uma amostra por coleta no ciclo; armadilha sem coleta no ciclo entra como "pendente" (nunca como zero). */
+export function amostrasDoCiclo(c: Ciclo): AmostraDoCiclo[] {
+  const out: AmostraDoCiclo[] = [];
+  for (const o of armadilhasDoCiclo(c)) {
+    const base = { ovitrampaId: o.id, bairro: nomeBairro(o.bairroId), quarteirao: o.quarteirao };
+    const coletas = coletasNoCiclo(o.id, c);
+    if (!coletas.length) { out.push({ ...base, estado: 'pendente', ovos: null }); continue; }
+    for (const v of coletas) out.push({ ...base, visitaId: v.id, ...amostraDe(v, leituraDe(v.id)) });
+  }
+  return out;
+}
+
+export function indicesDoCiclo(c: Ciclo): { geral: Indices; porBairro: Map<string, Indices> } {
+  const a = amostrasDoCiclo(c);
+  return { geral: calcularIndices(a), porBairro: indicesPorGrupo(a, (x) => x.bairro || 'Sem bairro') };
+}
+
+/** Ovos da armadilha no ciclo (soma das leituras); null = sem dado. */
+export function ovosNoCiclo(ovId: string, c: Ciclo): number | null {
+  const ex = amostrasDoCiclo(c).filter((a) => a.ovitrampaId === ovId && a.estado === 'examinada');
+  return ex.length ? ex.reduce((s, a) => s + (a.ovos ?? 0), 0) : null;
+}
+
+// ---------- ações de preenchimento ----------
+
+export interface DadosNovaArmadilha {
+  codigo: string;
+  lat: number | null;
+  lng: number | null;
+  bairro: string;
+  quarteirao: string;
+  endereco: string;
+  pontoNoQuintal: string;
+  moradorNome: string;
+  moradorTelefone: string;
+  termoAssinado: boolean;
+  termoData: string;
+  dataInstalacao: string;
+  agente: string;
+  codigoPalheta: string;
+}
+
+export function proximoCodigo(): string {
+  let n = loja.config.proximoCodigo;
+  while (loja.ovitrampas.some((o) => o.codigo === `OV-${String(n).padStart(3, '0')}`)) n++;
+  return `OV-${String(n).padStart(3, '0')}`;
+}
+
+export function validarNovaArmadilha(d: DadosNovaArmadilha): string[] {
+  const erros: string[] = [];
+  if (!d.codigo.trim()) erros.push('Informe o código da armadilha.');
+  else if (loja.ovitrampas.some((o) => o.codigo.toLowerCase() === d.codigo.trim().toLowerCase())) erros.push(`Já existe uma armadilha com o código ${d.codigo}.`);
+  if (d.lat === null || d.lng === null) erros.push('Marque o local da armadilha no mapa (ou digite a latitude e a longitude).');
+  if (!d.bairro.trim()) erros.push('Informe o bairro.');
+  if (!d.quarteirao.trim()) erros.push('Informe o quarteirão.');
+  if (!d.agente.trim()) erros.push('Informe o agente.');
+  erros.push(...validarInstalacao({
+    endereco: d.endereco, moradorNome: d.moradorNome, dataInstalacao: d.dataInstalacao,
+    termo: { assinado: d.termoAssinado, data: d.termoAssinado ? d.termoData || undefined : undefined },
+  }));
+  return erros;
+}
+
+/** Cadastra a armadilha, a instalação e a visita de instalação. */
+export async function cadastrarArmadilha(d: DadosNovaArmadilha): Promise<Ovitrampa> {
+  const erros = validarNovaArmadilha(d);
+  if (erros.length) throw new Error(erros.join('\n'));
+  const bairro = await garantirBairro(d.bairro);
+  const ov = await salvar('ovitrampas', {
+    id: novoId(), codigo: d.codigo.trim().toUpperCase(), bairroId: bairro.id, quarteirao: d.quarteirao.trim(),
+    lat: d.lat!, lng: d.lng!, ativa: true,
+  } as Ovitrampa);
+  const inst = await salvar('instalacoes', {
+    id: novoId(), ovitrampaId: ov.id, endereco: d.endereco.trim(), quarteirao: d.quarteirao.trim(),
+    pontoNoQuintal: d.pontoNoQuintal.trim() || undefined, moradorNome: d.moradorNome.trim(),
+    moradorTelefone: d.moradorTelefone.trim() || undefined, termo: { assinado: true, data: d.termoData },
+    dataInstalacao: d.dataInstalacao, responsavelAgente: d.agente.trim(), lat: d.lat!, lng: d.lng!,
+  } as Instalacao);
+  await salvar('visitas', {
+    id: novoId(), ovitrampaId: ov.id, instalacaoId: inst.id, tipo: 'instalacao', dataHora: d.dataInstalacao.length === 10 ? `${d.dataInstalacao}T08:00:00` : d.dataInstalacao,
+    agente: d.agente.trim(), situacao: 'ok', codigoPalheta: d.codigoPalheta.trim() || undefined,
+  } as Visita);
+  const n = Number(ov.codigo.replace(/\D/g, ''));
+  if (Number.isFinite(n) && n >= loja.config.proximoCodigo) await salvarConfig({ proximoCodigo: n + 1 });
+  if (!loja.config.agentePadrao) await salvarConfig({ agentePadrao: d.agente.trim() });
+  return ov;
+}
+
+export interface DadosColeta { ovitrampaId: string; dataHora: string; agente: string; situacao: SituacaoVisita; codigoPalheta: string; observacao: string }
+
+export async function registrarColeta(d: DadosColeta): Promise<Visita> {
+  const inst = instalacaoAtual(d.ovitrampaId);
+  if (!inst) throw new Error('Esta armadilha não está instalada em nenhuma casa no momento.');
+  if (!d.agente.trim()) throw new Error('Informe o agente.');
+  if (d.situacao === 'ok' && !d.codigoPalheta.trim()) throw new Error('Informe o código da palheta recolhida.');
+  if (d.dataHora.slice(0, 10) < inst.dataInstalacao.slice(0, 10)) throw new Error('A coleta não pode ser antes da instalação.');
+  const v = await salvar('visitas', {
+    id: novoId(), ovitrampaId: d.ovitrampaId, instalacaoId: inst.id, tipo: 'coleta', dataHora: d.dataHora,
+    agente: d.agente.trim(), situacao: d.situacao, codigoPalheta: d.codigoPalheta.trim() || undefined, observacao: d.observacao.trim() || undefined,
+  } as Visita);
+  await salvarConfig({ agentePadrao: d.agente.trim() });
+  return v;
+}
+
+/** Coletas com palheta boa que ainda não tiveram os ovos contados. */
+export function coletasAguardandoContagem(): Visita[] {
+  return loja.visitas.filter((v) => v.tipo === 'coleta' && v.situacao === 'ok' && !leituraDe(v.id)).sort((a, b) => a.dataHora.localeCompare(b.dataHora));
+}
+
+export async function registrarLeitura(visitaId: string, ovos: number, dataAnalise: string, analista: string): Promise<Leitura> {
+  validarOvos(ovos);
+  if (!analista.trim()) throw new Error('Informe quem fez a contagem.');
+  if (leituraDe(visitaId)) throw new Error('Esta palheta já foi contada.');
+  const l = await salvar('leituras', { id: novoId(), visitaId, ovos, dataAnalise, analista: analista.trim() } as Leitura);
+  await salvarConfig({ analistaPadrao: analista.trim() });
+  if (ovos > 0) await salvar('analises', { id: novoId(), leituraId: l.id, situacao: 'aguardando_identificacao' } as AnaliseLab);
+  return l;
+}
+
+/** Leituras com ovos cuja espécie ainda não foi identificada. */
+export function leiturasAguardandoIdentificacao(): Leitura[] {
+  return loja.leituras.filter((l) => l.ovos > 0 && analiseDe(l.id)?.situacao === 'aguardando_identificacao');
+}
+
+export interface DadosAnalise { situacao: SituacaoAnalise; larvasExaminadas?: number; aegypti?: number; albopictus?: number; outras?: number; dataIdentificacao?: string; analista?: string }
+
+export async function registrarAnalise(leituraId: string, d: DadosAnalise): Promise<AnaliseLab> {
+  const limpo: DadosAnalise = d.situacao === 'identificada' ? d : { situacao: d.situacao, dataIdentificacao: d.dataIdentificacao, analista: d.analista };
+  const erros = validarAnalise(limpo);
+  if (erros.length) throw new Error(erros.join('\n'));
+  const atual = analiseDe(leituraId);
+  return salvar('analises', { ...(atual ?? { id: novoId(), leituraId }), ...limpo } as AnaliseLab);
+}
+
+/** Troca de casa: encerra a instalação atual e abre outra (o histórico continua). */
+export async function trocarDeCasa(ovId: string, motivo: MotivoFimInstalacao, nova: Omit<DadosNovaArmadilha, 'codigo' | 'bairro' | 'quarteirao'> & { bairro: string; quarteirao: string }): Promise<void> {
+  const atual = instalacaoAtual(ovId);
+  const ov = ovitrampa(ovId)!;
+  const erros = validarNovaArmadilha({ ...nova, codigo: '___livre___' }).filter((e) => !e.includes('código'));
+  if (erros.length) throw new Error(erros.join('\n'));
+  if (atual) await salvar('instalacoes', encerrarInstalacao(atual, nova.dataInstalacao, motivo));
+  const bairro = await garantirBairro(nova.bairro);
+  await salvar('ovitrampas', { ...ov, bairroId: bairro.id, quarteirao: nova.quarteirao.trim(), lat: nova.lat!, lng: nova.lng! });
+  const inst = await salvar('instalacoes', {
+    id: novoId(), ovitrampaId: ovId, endereco: nova.endereco.trim(), quarteirao: nova.quarteirao.trim(),
+    pontoNoQuintal: nova.pontoNoQuintal.trim() || undefined, moradorNome: nova.moradorNome.trim(),
+    moradorTelefone: nova.moradorTelefone.trim() || undefined, termo: { assinado: true, data: nova.termoData },
+    dataInstalacao: nova.dataInstalacao, responsavelAgente: nova.agente.trim(), lat: nova.lat!, lng: nova.lng!,
+  } as Instalacao);
+  await salvar('visitas', {
+    id: novoId(), ovitrampaId: ovId, instalacaoId: inst.id, tipo: 'instalacao', dataHora: `${nova.dataInstalacao}T08:00:00`,
+    agente: nova.agente.trim(), situacao: 'ok', codigoPalheta: nova.codigoPalheta.trim() || undefined,
+  } as Visita);
+}
+
+/** Desativa a armadilha (nunca apaga): encerra a instalação e tira da lista de coleta. */
+export async function desativarArmadilha(ovId: string, data: string, motivo: MotivoFimInstalacao): Promise<void> {
+  const atual = instalacaoAtual(ovId);
+  if (atual) await salvar('instalacoes', encerrarInstalacao(atual, data, motivo));
+  await salvar('ovitrampas', { ...ovitrampa(ovId)!, ativa: false });
+}
+
+// ---------- cópia de segurança ----------
+
+export function exportarBackup(): string {
+  const r: Record<string, unknown> = { formato: 'ovitrampa-backup', versao: 1, geradoEm: agoraISO(), config: loja.config, mapaSvg: loja.mapaSvg };
+  for (const c of COLECOES) r[c] = (loja as unknown as Registros)[c];
+  return JSON.stringify(r);
+}
+
+export async function marcarBackupFeito(): Promise<void> {
+  loja.ultimoBackup = agoraISO();
+  await gravarChave('ultimoBackup', loja.ultimoBackup);
+}
+
+/**
+ * Junta uma cópia de segurança com o que já está no aparelho.
+ * Nunca apaga: para cada registro, fica a versão alterada mais recentemente.
+ */
+export async function importarBackup(texto: string): Promise<{ novos: number; atualizados: number }> {
+  let d: Record<string, unknown>;
+  try { d = JSON.parse(texto); } catch { throw new Error('O arquivo não é uma cópia de segurança válida.'); }
+  if (d.formato !== 'ovitrampa-backup') throw new Error('O arquivo não é uma cópia de segurança do app das ovitrampas.');
+  let novos = 0, atualizados = 0;
+  for (const c of COLECOES) {
+    const lista = Array.isArray(d[c]) ? (d[c] as { id: string; atualizadoEm?: string }[]) : [];
+    const atuais = (loja as unknown as Registros)[c] as unknown as { id: string; atualizadoEm?: string }[];
+    for (const reg of lista) {
+      if (!reg?.id) continue;
+      const i = atuais.findIndex((x) => x.id === reg.id);
+      if (i < 0) { await gravar(c, reg); atuais.push(reg); novos++; }
+      else if ((reg.atualizadoEm ?? '') > (atuais[i]!.atualizadoEm ?? '')) { await gravar(c, reg); atuais[i] = reg; atualizados++; }
+    }
+  }
+  if (!loja.mapaSvg && typeof d.mapaSvg === 'string' && d.mapaSvg) {
+    try { await importarMapa(d.mapaSvg); } catch { /* mapa da cópia inválido: ignora */ }
+  }
+  return { novos, atualizados };
+}

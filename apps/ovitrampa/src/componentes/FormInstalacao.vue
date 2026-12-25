@@ -1,0 +1,113 @@
+<script setup lang="ts">
+/** Formulário de instalação: armadilha nova, ou troca de casa de uma armadilha existente. */
+import { computed, reactive, ref } from 'vue';
+import type { MotivoFimInstalacao } from '@ovitrampa/core';
+import {
+  loja, proximoCodigo, sugerirLocal, conflitosEspacamento, validarNovaArmadilha, cadastrarArmadilha, trocarDeCasa, ovitrampa, nomeBairro,
+  type DadosNovaArmadilha,
+} from '../dados/loja';
+import { hojeISO, fmtNum } from '../util';
+import MapaSvg from './MapaSvg.vue';
+
+const props = defineProps<{ trocaDe?: string }>();
+const emit = defineEmits<{ pronto: [id: string]; cancelar: [] }>();
+const ov = computed(() => (props.trocaDe ? ovitrampa(props.trocaDe) : undefined));
+
+const d = reactive<DadosNovaArmadilha>({
+  codigo: ov.value?.codigo ?? proximoCodigo(), lat: null, lng: null, bairro: '', quarteirao: '', endereco: '', pontoNoQuintal: '',
+  moradorNome: '', moradorTelefone: '', termoAssinado: false, termoData: hojeISO(), dataInstalacao: hojeISO(), agente: loja.config.agentePadrao, codigoPalheta: '',
+});
+const motivo = ref<MotivoFimInstalacao>('troca');
+const erros = ref<string[]>([]);
+const salvando = ref(false);
+const latTxt = ref(''), lngTxt = ref('');
+
+const conflitos = computed(() => (d.lat !== null && d.lng !== null ? conflitosEspacamento(d.lat, d.lng, props.trocaDe) : []));
+const bairrosConhecidos = computed(() => loja.bairros.map((b) => b.nome).sort((a, b) => a.localeCompare(b)));
+
+function escolher(lat: number, lng: number) {
+  d.lat = lat; d.lng = lng; latTxt.value = lat.toFixed(6); lngTxt.value = lng.toFixed(6);
+  const s = sugerirLocal(lat, lng);
+  if (s) { if (s.bairro) d.bairro = s.bairro; if (s.quarteirao) d.quarteirao = s.quarteirao; }
+}
+function digitarCoordenada() {
+  const la = Number(latTxt.value.replace(',', '.')), lo = Number(lngTxt.value.replace(',', '.'));
+  if (Number.isFinite(la) && Number.isFinite(lo) && latTxt.value && lngTxt.value) escolher(la, lo);
+}
+function colarCoordenada(e: ClipboardEvent) {
+  const t = e.clipboardData?.getData('text') ?? '';
+  const m = t.match(/(-?\d+[.,]\d+)\s*[,;\s]\s*(-?\d+[.,]\d+)/);
+  if (m) { e.preventDefault(); latTxt.value = m[1]!.replace(',', '.'); lngTxt.value = m[2]!.replace(',', '.'); digitarCoordenada(); }
+}
+
+async function salvar() {
+  erros.value = props.trocaDe ? validarNovaArmadilha({ ...d, codigo: '___livre___' }).filter((e) => !e.includes('código')) : validarNovaArmadilha(d);
+  if (erros.value.length) { document.querySelector('.erros')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  salvando.value = true;
+  try {
+    if (props.trocaDe) { await trocarDeCasa(props.trocaDe, motivo.value, d); emit('pronto', props.trocaDe); }
+    else emit('pronto', (await cadastrarArmadilha(d)).id);
+  } catch (e) { erros.value = (e as Error).message.split('\n'); }
+  finally { salvando.value = false; }
+}
+</script>
+
+<template>
+  <form class="cartao form" @submit.prevent="salvar">
+    <h2>{{ trocaDe ? `Trocar ${ov?.codigo} de casa` : 'Nova armadilha' }}</h2>
+    <p v-if="trocaDe" class="dica">A instalação atual ({{ nomeBairro(ov!.bairroId) }}, quarteirão {{ ov?.quarteirao }}) será encerrada e fica no histórico.</p>
+
+    <label v-if="!trocaDe">Código da armadilha<input v-model="d.codigo" required autocomplete="off"></label>
+    <label v-else>Por que está saindo da casa atual?
+      <select v-model="motivo">
+        <option value="troca">Troca de lugar</option><option value="desistencia">O morador desistiu</option>
+        <option value="viagem">O morador vai viajar</option><option value="perda">Perdida</option><option value="outro">Outro motivo</option>
+      </select>
+    </label>
+
+    <fieldset>
+      <legend>1. Onde fica</legend>
+      <p class="dica">{{ loja.mapa ? 'Toque no mapa, no lugar da casa. O bairro e o quarteirão aparecem sozinhos.' : 'Sem mapa importado: digite ou cole a coordenada do Google Maps.' }}</p>
+      <MapaSvg v-if="loja.mapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
+      <div class="linha">
+        <label>Latitude<input v-model="latTxt" inputmode="decimal" placeholder="-16.86" @change="digitarCoordenada" @paste="colarCoordenada"></label>
+        <label>Longitude<input v-model="lngTxt" inputmode="decimal" placeholder="-43.00" @change="digitarCoordenada" @paste="colarCoordenada"></label>
+      </div>
+      <div v-if="conflitos.length" class="alerta">
+        ⚠️ Muito perto de outra armadilha (o mínimo é 400 m):
+        <span v-for="c in conflitos" :key="c.id"> <b>{{ c.codigo }}</b> a {{ fmtNum(c.distanciaM, 0) }} m.</span>
+        Dá para salvar mesmo assim, se for necessário.
+      </div>
+      <div class="linha">
+        <label>Bairro<input v-model="d.bairro" list="lista-bairros" autocomplete="off"></label>
+        <label>Quarteirão<input v-model="d.quarteirao" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <datalist id="lista-bairros"><option v-for="b in bairrosConhecidos" :key="b" :value="b" /></datalist>
+      <label>Endereço<input v-model="d.endereco" placeholder="Rua, número" autocomplete="off"></label>
+      <label>Onde fica no quintal (opcional)<input v-model="d.pontoNoQuintal" placeholder="Ex.: fundos, perto do tanque" autocomplete="off"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. Morador</legend>
+      <label>Nome do morador<input v-model="d.moradorNome" autocomplete="off"></label>
+      <label>Telefone (opcional)<input v-model="d.moradorTelefone" inputmode="tel" autocomplete="off"></label>
+      <label class="marcar"><input v-model="d.termoAssinado" type="checkbox"> O morador assinou o termo de permissão</label>
+      <label v-if="d.termoAssinado">Data do termo<input v-model="d.termoData" type="date"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>3. Instalação</legend>
+      <div class="linha">
+        <label>Data da instalação<input v-model="d.dataInstalacao" type="date"></label>
+        <label>Agente<input v-model="d.agente" autocomplete="off"></label>
+      </div>
+      <label>Código da palheta colocada (opcional)<input v-model="d.codigoPalheta" autocomplete="off"></label>
+    </fieldset>
+
+    <ul v-if="erros.length" class="erros" role="alert"><li v-for="e in erros" :key="e">{{ e }}</li></ul>
+    <div class="acoes">
+      <button type="button" class="secundario" @click="emit('cancelar')">Cancelar</button>
+      <button type="submit" class="principal" :disabled="salvando">{{ salvando ? 'Salvando…' : trocaDe ? 'Salvar troca de casa' : 'Salvar armadilha' }}</button>
+    </div>
+  </form>
+</template>

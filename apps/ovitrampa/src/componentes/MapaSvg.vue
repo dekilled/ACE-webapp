@@ -1,0 +1,133 @@
+<script setup lang="ts">
+/**
+ * Mostra o mapa importado do Editor cartográfico, com as armadilhas por cima.
+ * Arrastar move, rodinha/dois dedos/botões aproximam. No modo "escolher", um toque marca o local.
+ */
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { RAIO_AREA_M, corDe, COR_SEM_DADO } from '@ovitrampa/core';
+import { loja, ovosNoCiclo, cicloAtual } from '../dados/loja';
+
+const props = withDefaults(defineProps<{
+  modo?: 'ver' | 'escolher';
+  marcador?: { lat: number; lng: number } | null;
+  destaque?: string | null;
+  mostrarAreas?: boolean;
+  altura?: string;
+}>(), { modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh' });
+const emit = defineEmits<{ escolher: [lat: number, lng: number]; abrir: [id: string] }>();
+
+const caixa = ref<HTMLDivElement | null>(null);
+const svgEl = ref<SVGSVGElement | null>(null);
+const largura = ref(800);
+
+const conteudo = computed(() => loja.mapaSvg.replace(/^[\s\S]*?<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, ''));
+const original = computed(() => loja.mapa?.viewBox ?? { x: 0, y: 0, largura: 100, altura: 100 });
+const vb = reactive({ x: 0, y: 0, w: 100, h: 100 });
+function enquadrar() { const o = original.value; Object.assign(vb, { x: o.x, y: o.y, w: o.largura, h: o.altura }); }
+watch(original, enquadrar, { immediate: true });
+
+const escala = computed(() => vb.w / Math.max(1, largura.value)); // unidades do mapa por pixel da tela
+const geo = computed(() => loja.mapa?.georreferencia ?? null);
+const raioArea = computed(() => (geo.value ? RAIO_AREA_M / geo.value.metrosPorPixel : 0));
+const ciclo = computed(() => cicloAtual());
+
+const pontos = computed(() => {
+  const g = geo.value;
+  if (!g) return [];
+  return loja.ovitrampas.filter((o) => o.ativa).map((o) => {
+    const p = g.paraXY(o.lat, o.lng), ovos = ovosNoCiclo(o.id, ciclo.value);
+    return { id: o.id, codigo: o.codigo, x: p.x, y: p.y, cor: ovos === null ? COR_SEM_DADO : corDe(ovos) };
+  });
+});
+const marcadorXY = computed(() => (props.marcador && geo.value ? geo.value.paraXY(props.marcador.lat, props.marcador.lng) : null));
+
+function zoom(f: number, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) {
+  const w = Math.min(original.value.largura * 4, Math.max(original.value.largura / 60, vb.w * f));
+  const k = w / vb.w;
+  vb.x = cx - (cx - vb.x) * k; vb.y = cy - (cy - vb.y) * k; vb.w = w; vb.h = vb.h * k;
+}
+
+function paraMapa(clientX: number, clientY: number) {
+  const s = svgEl.value!, m = s.getScreenCTM();
+  if (!m) return { x: 0, y: 0 };
+  const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+
+// ---- gestos ----
+const toques = new Map<number, { x: number; y: number }>();
+let arrasto: { x: number; y: number; vx: number; vy: number; moveu: boolean; alvo: string | null } | null = null;
+let pinca: { d: number; w: number; cx: number; cy: number } | null = null;
+
+function baixo(e: PointerEvent) {
+  (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+  toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (toques.size === 2) {
+    const [a, b] = [...toques.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    const c = paraMapa((a.x + b.x) / 2, (a.y + b.y) / 2);
+    pinca = { d: Math.hypot(a.x - b.x, a.y - b.y), w: vb.w, cx: c.x, cy: c.y }; arrasto = null; return;
+  }
+  const alvo = (e.target as Element).closest?.('[data-ov]')?.getAttribute('data-ov') ?? null;
+  arrasto = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moveu: false, alvo };
+}
+function move(e: PointerEvent) {
+  if (!toques.has(e.pointerId)) return;
+  toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinca && toques.size === 2) {
+    const [a, b] = [...toques.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoom((pinca.w * (pinca.d / Math.max(10, d))) / vb.w, pinca.cx, pinca.cy); return;
+  }
+  if (!arrasto) return;
+  const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y;
+  if (Math.hypot(dx, dy) > 6) arrasto.moveu = true;
+  if (arrasto.moveu) { vb.x = arrasto.vx - dx * escala.value; vb.y = arrasto.vy - dy * escala.value; }
+}
+function cima(e: PointerEvent) {
+  toques.delete(e.pointerId);
+  if (toques.size < 2) pinca = null;
+  if (!arrasto) return;
+  const a = arrasto; arrasto = null;
+  if (a.moveu) return;
+  if (props.modo === 'escolher' && geo.value) {
+    const p = paraMapa(e.clientX, e.clientY), ll = geo.value.paraLatLng(p.x, p.y);
+    emit('escolher', ll.lat, ll.lng);
+  } else if (a.alvo) emit('abrir', a.alvo);
+}
+function roda(e: WheelEvent) { e.preventDefault(); const p = paraMapa(e.clientX, e.clientY); zoom(Math.pow(1.0015, e.deltaY), p.x, p.y); }
+
+let ro: ResizeObserver | null = null;
+onMounted(() => { ro = new ResizeObserver(() => { largura.value = caixa.value?.clientWidth ?? 800; }); if (caixa.value) ro.observe(caixa.value); });
+onBeforeUnmount(() => ro?.disconnect());
+defineExpose({ enquadrar });
+</script>
+
+<template>
+  <div ref="caixa" class="mapa-caixa" :style="{ height: altura }">
+    <p v-if="!loja.mapa" class="mapa-vazio">Nenhum mapa importado ainda. Vá em <b>Mapa</b> e abra o SVG exportado pelo Editor cartográfico.</p>
+    <template v-else>
+      <svg ref="svgEl" class="mapa-svg" :class="{ escolher: modo === 'escolher' }" :viewBox="`${vb.x} ${vb.y} ${vb.w} ${vb.h}`"
+           @pointerdown="baixo" @pointermove="move" @pointerup="cima" @pointercancel="cima" @wheel="roda">
+        <g v-html="conteudo" />
+        <g v-if="mostrarAreas">
+          <circle v-for="p in pontos" :key="'a' + p.id" :cx="p.x" :cy="p.y" :r="raioArea" fill="none" stroke="#1d4ed8" :stroke-width="1.5 * escala" stroke-dasharray="6 5" opacity=".55" pointer-events="none" />
+        </g>
+        <g>
+          <g v-for="p in pontos" :key="p.id" :data-ov="p.id" style="cursor:pointer">
+            <circle :cx="p.x" :cy="p.y" :r="(p.id === destaque ? 11 : 8) * escala" :fill="p.cor" stroke="#fff" :stroke-width="2.5 * escala" />
+            <text :x="p.x + 11 * escala" :y="p.y - 9 * escala" :font-size="12 * escala" font-weight="700" fill="#111" stroke="#fff" :stroke-width="3 * escala" paint-order="stroke">{{ p.codigo }}</text>
+          </g>
+        </g>
+        <g v-if="marcadorXY" pointer-events="none">
+          <circle :cx="marcadorXY.x" :cy="marcadorXY.y" :r="raioArea" fill="#16a34a22" stroke="#16a34a" :stroke-width="2 * escala" />
+          <circle :cx="marcadorXY.x" :cy="marcadorXY.y" :r="9 * escala" fill="#16a34a" stroke="#fff" :stroke-width="3 * escala" />
+        </g>
+      </svg>
+      <div class="mapa-zoom">
+        <button type="button" aria-label="Aproximar" @click="zoom(1 / 1.4)">+</button>
+        <button type="button" aria-label="Afastar" @click="zoom(1.4)">−</button>
+        <button type="button" aria-label="Ver o mapa todo" @click="enquadrar">⤢</button>
+      </div>
+    </template>
+  </div>
+</template>
