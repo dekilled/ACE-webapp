@@ -17,6 +17,15 @@ export interface Bairro extends Rastreio {
   codigoMapa?: number;
 }
 
+/** Pessoa da equipe. Cadastrada uma vez e compartilhada entre os aparelhos pela sincronização. */
+export interface Agente extends Rastreio {
+  id: UUID;
+  nome: string;
+  funcao?: 'agente' | 'laboratorio' | 'coordenacao';
+  /** Quem saiu da equipe fica desativado (o histórico continua com o nome). */
+  ativo: boolean;
+}
+
 /** Ponto de monitoramento: a armadilha em si (código + área). Nunca é apagada, só desativada. */
 export interface Ovitrampa extends Rastreio {
   id: UUID;

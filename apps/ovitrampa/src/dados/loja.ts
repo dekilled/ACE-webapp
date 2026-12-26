@@ -6,7 +6,7 @@ import { reactive } from 'vue';
 import {
   importarMapaSvg, localizarQuarteirao, verificarEspacamento, validarInstalacao, encerrarInstalacao,
   validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO,
-  type Bairro, type Ovitrampa, type Instalacao, type Visita, type Leitura, type AnaliseLab,
+  type Agente, type Bairro, type Ovitrampa, type Instalacao, type Visita, type Leitura, type AnaliseLab,
   type MapaImportado, type CicloConfig, type Ciclo, type SituacaoVisita, type Amostra, type Indices,
   type MotivoFimInstalacao, type SituacaoAnalise, type ConflitoEspacamento,
 } from '@ovitrampa/core';
@@ -19,20 +19,23 @@ export interface Configuracao {
   prazoPalhetaDias: number;
   agentePadrao: string;
   analistaPadrao: string;
+  /** Quem usa este aparelho (fica só neste aparelho; não vai na sincronização). */
+  agenteAtualId: string;
   dispositivoId: string;
   proximoCodigo: number;
 }
 
 const CONFIG_PADRAO = (): Configuracao => ({
-  ciclo: { ...CICLO_PADRAO }, prazoPalhetaDias: 5, agentePadrao: '', analistaPadrao: '', dispositivoId: novoId(), proximoCodigo: 1,
+  ciclo: { ...CICLO_PADRAO }, prazoPalhetaDias: 5, agentePadrao: '', analistaPadrao: '', agenteAtualId: '', dispositivoId: novoId(), proximoCodigo: 1,
 });
 
-type Registros = { bairros: Bairro[]; ovitrampas: Ovitrampa[]; instalacoes: Instalacao[]; visitas: Visita[]; leituras: Leitura[]; analises: AnaliseLab[] };
+type Registros = { bairros: Bairro[]; agentes: Agente[]; ovitrampas: Ovitrampa[]; instalacoes: Instalacao[]; visitas: Visita[]; leituras: Leitura[]; analises: AnaliseLab[] };
 
 export const loja = reactive({
   pronto: false,
   erroCarregar: '',
   bairros: [] as Bairro[],
+  agentes: [] as Agente[],
   ovitrampas: [] as Ovitrampa[],
   instalacoes: [] as Instalacao[],
   visitas: [] as Visita[],
@@ -77,6 +80,26 @@ export async function salvarConfig(parcial: Partial<Configuracao>): Promise<void
   await gravarChave('config', loja.config);
 }
 
+// ---------- agentes ----------
+
+export const agentesAtivos = () => loja.agentes.filter((a) => a.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+export const agenteAtual = () => loja.agentes.find((a) => a.id === loja.config.agenteAtualId && a.ativo);
+/** Nome para preencher os formulários: quem usa o aparelho, ou o último digitado. */
+export const nomeAgenteAtual = () => agenteAtual()?.nome ?? loja.config.agentePadrao;
+
+export async function cadastrarAgente(nome: string, funcao: Agente['funcao'] = 'agente'): Promise<Agente> {
+  const n = nome.trim();
+  if (!n) throw new Error('Digite o nome.');
+  const igual = loja.agentes.find((a) => a.nome.toLowerCase() === n.toLowerCase());
+  if (igual) { if (!igual.ativo) return salvar('agentes', { ...igual, ativo: true }); throw new Error(`${n} já está na lista.`); }
+  return salvar('agentes', { id: novoId(), nome: n, funcao, ativo: true } as Agente);
+}
+export async function alterarAgente(id: string, mudancas: Partial<Pick<Agente, 'nome' | 'funcao' | 'ativo'>>): Promise<void> {
+  const a = loja.agentes.find((x) => x.id === id);
+  if (a) await salvar('agentes', { ...a, ...mudancas });
+}
+export async function definirAgenteAtual(id: string): Promise<void> { await salvarConfig({ agenteAtualId: id }); }
+
 // ---------- mapa ----------
 
 export async function importarMapa(texto: string): Promise<MapaImportado> {
@@ -106,6 +129,24 @@ export function sugerirLocal(lat: number, lng: number): { bairro: string; quarte
   if (!loja.mapa) return null;
   const q = localizarQuarteirao(loja.mapa, lat, lng);
   return q ? { bairro: q.bairro, quarteirao: q.numero } : null;
+}
+
+/** Nome da rua mais perto da posição (até ~60 m), para adiantar o endereço. */
+export function ruaMaisProxima(lat: number, lng: number): string | null {
+  const g = loja.mapa?.georreferencia;
+  if (!g || !loja.mapa) return null;
+  const p = g.paraXY(lat, lng), limite = 60 / g.metrosPorPixel;
+  let melhor: { nome: string; d: number } | null = null;
+  for (const r of loja.mapa.ruas) {
+    if (!r.nome) continue;
+    for (const l of r.linhasXY) for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1]!, b = l[i]!, dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+      const d = Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+      if (d < limite && (!melhor || d < melhor.d)) melhor = { nome: r.nome, d };
+    }
+  }
+  return melhor?.nome ?? null;
 }
 
 export function conflitosEspacamento(lat: number, lng: number, ignorarId?: string): (ConflitoEspacamento & { codigo: string })[] {
@@ -247,12 +288,35 @@ export async function registrarColeta(d: DadosColeta): Promise<Visita> {
   if (!d.agente.trim()) throw new Error('Informe o agente.');
   if (d.situacao === 'ok' && !d.codigoPalheta.trim()) throw new Error('Informe o código da palheta recolhida.');
   if (d.dataHora.slice(0, 10) < inst.dataInstalacao.slice(0, 10)) throw new Error('A coleta não pode ser antes da instalação.');
+  const usada = d.codigoPalheta.trim() ? palhetaJaUsada(d.codigoPalheta) : undefined;
+  if (usada && d.situacao === 'ok') throw new Error(`A palheta ${d.codigoPalheta.trim()} já foi registrada em outra coleta (${ovitrampa(usada.ovitrampaId)?.codigo ?? ''}). Confira o QR.`);
   const v = await salvar('visitas', {
     id: novoId(), ovitrampaId: d.ovitrampaId, instalacaoId: inst.id, tipo: 'coleta', dataHora: d.dataHora,
     agente: d.agente.trim(), situacao: d.situacao, codigoPalheta: d.codigoPalheta.trim() || undefined, observacao: d.observacao.trim() || undefined,
   } as Visita);
-  await salvarConfig({ agentePadrao: d.agente.trim() });
+  if (!agenteAtual()) await salvarConfig({ agentePadrao: d.agente.trim() });
   return v;
+}
+
+/** Coleta no caso mais comum: palheta recolhida, agora, por quem usa o aparelho. */
+export async function coletaRapida(ovitrampaId: string, codigoPalheta: string): Promise<Visita> {
+  const agente = nomeAgenteAtual();
+  if (!agente) throw new Error('Diga quem está usando este aparelho (em Ajustes) antes de coletar.');
+  return registrarColeta({ ovitrampaId, dataHora: agoraISO(), agente, situacao: 'ok', codigoPalheta, observacao: '' });
+}
+
+const normalizarCodigo = (c: string) => c.trim().toUpperCase();
+
+/** Palheta já usada em outra coleta (o QR deveria ser único). */
+export function palhetaJaUsada(codigo: string): Visita | undefined {
+  const c = normalizarCodigo(codigo);
+  return loja.visitas.find((v) => v.codigoPalheta && normalizarCodigo(v.codigoPalheta) === c);
+}
+
+/** Acha a coleta de uma palheta (pelo QR) que ainda espera a contagem. */
+export function coletaPorPalheta(codigo: string): Visita | undefined {
+  const c = normalizarCodigo(codigo);
+  return coletasAguardandoContagem().find((v) => v.codigoPalheta && normalizarCodigo(v.codigoPalheta) === c);
 }
 
 /** Coletas com palheta boa que ainda não tiveram os ovos contados. */

@@ -3,11 +3,12 @@
 import { computed, reactive, ref } from 'vue';
 import type { MotivoFimInstalacao } from '@ovitrampa/core';
 import {
-  loja, proximoCodigo, sugerirLocal, conflitosEspacamento, validarNovaArmadilha, cadastrarArmadilha, trocarDeCasa, ovitrampa, nomeBairro,
+  loja, proximoCodigo, sugerirLocal, conflitosEspacamento, ruaMaisProxima, nomeAgenteAtual, validarNovaArmadilha, cadastrarArmadilha, trocarDeCasa, ovitrampa, nomeBairro,
   type DadosNovaArmadilha,
 } from '../dados/loja';
 import { hojeISO, fmtNum } from '../util';
 import MapaSvg from './MapaSvg.vue';
+import CampoAgente from './CampoAgente.vue';
 
 const props = defineProps<{ trocaDe?: string }>();
 const emit = defineEmits<{ pronto: [id: string]; cancelar: [] }>();
@@ -15,7 +16,7 @@ const ov = computed(() => (props.trocaDe ? ovitrampa(props.trocaDe) : undefined)
 
 const d = reactive<DadosNovaArmadilha>({
   codigo: ov.value?.codigo ?? proximoCodigo(), lat: null, lng: null, bairro: '', quarteirao: '', endereco: '', pontoNoQuintal: '',
-  moradorNome: '', moradorTelefone: '', termoAssinado: false, termoData: hojeISO(), dataInstalacao: hojeISO(), agente: loja.config.agentePadrao, codigoPalheta: '',
+  moradorNome: '', moradorTelefone: '', termoAssinado: false, termoData: hojeISO(), dataInstalacao: hojeISO(), agente: nomeAgenteAtual(), codigoPalheta: '',
 });
 const motivo = ref<MotivoFimInstalacao>('troca');
 const erros = ref<string[]>([]);
@@ -25,10 +26,23 @@ const latTxt = ref(''), lngTxt = ref('');
 const conflitos = computed(() => (d.lat !== null && d.lng !== null ? conflitosEspacamento(d.lat, d.lng, props.trocaDe) : []));
 const bairrosConhecidos = computed(() => loja.bairros.map((b) => b.nome).sort((a, b) => a.localeCompare(b)));
 
+const enderecoAuto = ref('');
 function escolher(lat: number, lng: number) {
   d.lat = lat; d.lng = lng; latTxt.value = lat.toFixed(6); lngTxt.value = lng.toFixed(6);
   const s = sugerirLocal(lat, lng);
   if (s) { if (s.bairro) d.bairro = s.bairro; if (s.quarteirao) d.quarteirao = s.quarteirao; }
+  // adianta o endereço com a rua mais próxima (só se a pessoa ainda não escreveu outra coisa)
+  const rua = ruaMaisProxima(lat, lng);
+  if (rua && (!d.endereco.trim() || d.endereco === enderecoAuto.value)) { d.endereco = rua + ', '; enderecoAuto.value = d.endereco; }
+}
+const gps = ref('');
+function usarGps() {
+  if (!navigator.geolocation) { gps.value = 'Este aparelho não informa a localização. Toque no mapa.'; return; }
+  gps.value = 'Procurando sua localização…';
+  navigator.geolocation.getCurrentPosition(
+    (p) => { escolher(p.coords.latitude, p.coords.longitude); gps.value = `Localização marcada (precisão de uns ${Math.round(p.coords.accuracy)} m). Se precisar, ajuste tocando no mapa.`; },
+    (e) => { gps.value = e.code === 1 ? 'A localização está bloqueada. Permita no navegador, ou toque no mapa.' : 'Não consegui achar a localização. Toque no mapa.'; },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
 function digitarCoordenada() {
   const la = Number(latTxt.value.replace(',', '.')), lo = Number(lngTxt.value.replace(',', '.'));
@@ -67,7 +81,9 @@ async function salvar() {
 
     <fieldset>
       <legend>1. Onde fica</legend>
-      <p class="dica">{{ loja.mapa ? 'Toque no mapa, no quintal do imóvel onde a armadilha vai ficar. O bairro e o quarteirão aparecem sozinhos.' : 'Sem mapa importado: digite ou cole a coordenada do Google Maps.' }}</p>
+      <button type="button" class="principal" @click="usarGps">📍 Estou no quintal: usar minha localização</button>
+      <p v-if="gps" class="dica">{{ gps }}</p>
+      <p class="dica">{{ loja.mapa ? 'Ou toque no mapa, no quintal do imóvel. O bairro, o quarteirão e a rua aparecem sozinhos.' : 'Sem mapa importado: use a localização ou cole a coordenada do Google Maps.' }}</p>
       <MapaSvg v-if="loja.mapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
       <div class="linha">
         <label>Latitude<input v-model="latTxt" inputmode="decimal" placeholder="-16.86" @change="digitarCoordenada" @paste="colarCoordenada"></label>
@@ -99,7 +115,7 @@ async function salvar() {
       <legend>3. Instalação</legend>
       <div class="linha">
         <label>Data da instalação<input v-model="d.dataInstalacao" type="date"></label>
-        <label>Agente<input v-model="d.agente" autocomplete="off"></label>
+        <CampoAgente v-model="d.agente" />
       </div>
       <label>Código da palheta colocada (opcional)<input v-model="d.codigoPalheta" autocomplete="off"></label>
     </fieldset>

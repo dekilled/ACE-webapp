@@ -21,10 +21,11 @@ type Aba = (typeof ABAS)[number]['id'];
 const lerHash = (): Aba => (ABAS.find((a) => location.hash === '#' + a.id)?.id ?? 'inicio');
 const aba = ref<Aba>(lerHash());
 const abrirId = ref<string | null>(null);
+const rapido = ref(false);
 const chave = ref(0); // força a tela a recomeçar quando muda de aba pelo atalho
 
-function ir(a: string, id: string | null = null) {
-  abrirId.value = id; aba.value = a as Aba; chave.value++;
+function ir(a: string, id: string | null = null, coletaRapida = false) {
+  abrirId.value = id; rapido.value = coletaRapida; aba.value = a as Aba; chave.value++;
   if (location.hash !== '#' + a) history.pushState(null, '', '#' + a);
   window.scrollTo({ top: 0 });
 }
@@ -48,9 +49,9 @@ onBeforeUnmount(() => removeEventListener('popstate', aoVoltar));
     <template v-else>
       <Inicio v-if="aba === 'inicio'" :key="chave" @ir="(a) => ir(a)" />
       <Armadilhas v-else-if="aba === 'armadilhas'" :key="chave" :abrir="abrirId" @coletar="(id) => ir('coleta', id)" />
-      <Coleta v-else-if="aba === 'coleta'" :key="chave" :abrir="abrirId" />
+      <Coleta v-else-if="aba === 'coleta'" :key="chave" :abrir="abrirId" :rapido="rapido" />
       <Laboratorio v-else-if="aba === 'laboratorio'" :key="chave" />
-      <MapaTela v-else-if="aba === 'mapa'" :key="chave" @abrir="(id) => ir('armadilhas', id)" />
+      <MapaTela v-else-if="aba === 'mapa'" :key="chave" @abrir="(id) => ir('armadilhas', id)" @coletar="(id) => ir('coleta', id, true)" />
       <Ajustes v-else :key="chave" />
     </template>
   </main>

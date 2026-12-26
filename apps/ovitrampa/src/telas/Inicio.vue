@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { corDe, variacao, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, resumirEspecies } from '@ovitrampa/core';
-import { loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo } from '../dados/loja';
+import { loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo, coletasNoCiclo, leiturasAguardandoIdentificacao, agenteAtual } from '../dados/loja';
 import { dataBR, fmtNum, hojeISO } from '../util';
 
 const emit = defineEmits<{ ir: [aba: string] }>();
@@ -16,6 +16,8 @@ const vencidas = computed(() => loja.ovitrampas.filter((o) => o.ativa && instala
 const aContar = computed(() => coletasAguardandoContagem().length);
 const diasSemBackup = computed(() => (loja.ultimoBackup ? Math.floor((Date.now() - new Date(loja.ultimoBackup).getTime()) / 86_400_000) : null));
 const temDados = computed(() => loja.visitas.length > 0);
+const pendentes = computed(() => { const c = cicloAtual(); return loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && !coletasNoCiclo(o.id, c).length).length; });
+const aIdentificar = computed(() => leiturasAguardandoIdentificacao().length);
 
 const especies = computed(() => {
   const ids = new Set(amostrasDoCiclo(ciclo.value).map((a) => a.visitaId).filter(Boolean));
@@ -33,10 +35,17 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
 
 <template>
   <section>
-    <div v-if="vencidas || aContar || (temDados && (diasSemBackup === null || diasSemBackup >= 7)) || !loja.mapa" class="avisos">
+    <div v-if="loja.ovitrampas.length" class="cartao">
+      <h2 style="margin-bottom:10px">O que fazer hoje{{ agenteAtual() ? `, ${agenteAtual()!.nome.split(' ')[0]}` : '' }}</h2>
+      <div class="hoje">
+        <button :class="{ urgente: vencidas }" :disabled="!pendentes" @click="emit('ir', 'coleta')"><b>{{ pendentes }}</b>📋 armadilha(s) para coletar<span v-if="vencidas" class="dica">{{ vencidas }} com a palheta vencida</span></button>
+        <button :disabled="!aContar" @click="emit('ir', 'laboratorio')"><b>{{ aContar }}</b>🥚 palheta(s) para contar os ovos</button>
+        <button :disabled="!aIdentificar" @click="emit('ir', 'laboratorio')"><b>{{ aIdentificar }}</b>🔬 palheta(s) para identificar a espécie</button>
+      </div>
+    </div>
+    <div v-if="!agenteAtual() || (temDados && (diasSemBackup === null || diasSemBackup >= 7)) || !loja.mapa" class="avisos">
+      <button v-if="!agenteAtual()" class="aviso" @click="emit('ir', 'ajustes')">👤 Diga quem está usando este aparelho: o nome entra sozinho em tudo o que você preencher.</button>
       <button v-if="!loja.mapa" class="aviso" @click="emit('ir', 'mapa')">🗺️ Importe o mapa da cidade para marcar as armadilhas no lugar certo.</button>
-      <button v-if="vencidas" class="aviso vermelho" @click="emit('ir', 'coleta')">⏰ {{ vencidas }} armadilha(s) com a palheta vencida. Ver coletas.</button>
-      <button v-if="aContar" class="aviso" @click="emit('ir', 'laboratorio')">🥚 {{ aContar }} palheta(s) esperando a contagem de ovos.</button>
       <button v-if="temDados && (diasSemBackup === null || diasSemBackup >= 7)" class="aviso" @click="emit('ir', 'ajustes')">
         💾 {{ diasSemBackup === null ? 'Você ainda não fez nenhuma cópia de segurança.' : `Última cópia de segurança há ${diasSemBackup} dias.` }} Fazer agora.</button>
     </div>
@@ -62,7 +71,7 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
     <div class="cartao">
       <h3>Por bairro</h3>
       <p v-if="!bairros.length" class="dica">Sem armadilhas instaladas neste ciclo.</p>
-      <table v-else class="tabela">
+      <div v-else class="rolagem"><table class="tabela">
         <thead><tr><th>Bairro</th><th>IPO</th><th>IDO</th><th>IMO</th><th>Examinadas</th></tr></thead>
         <tbody>
           <tr v-for="[nome, i] in bairros" :key="nome">
@@ -71,7 +80,7 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
             <td>{{ i.examinadas }}<span v-if="i.pendentes" class="dica"> (+{{ i.pendentes }} pend.)</span></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="legenda">
         <span v-for="fx in FAIXAS_PADRAO" :key="fx.rotulo"><span class="bola" :style="{ background: fx.cor }" />{{ fx.rotulo }}</span>
         <span><span class="bola" :style="{ background: COR_SEM_DADO }" />{{ ROTULO_SEM_DADO }}</span>

@@ -3,10 +3,10 @@
  * Prioridade absoluta: não perder dados. Nada aqui apaga registros; só grava e lê.
  * Na fase do Electron, esta camada pode ser trocada por SQLite sem mexer nas telas.
  */
-export const COLECOES = ['bairros', 'ovitrampas', 'instalacoes', 'visitas', 'leituras', 'analises'] as const;
+export const COLECOES = ['bairros', 'agentes', 'ovitrampas', 'instalacoes', 'visitas', 'leituras', 'analises'] as const;
 export type Colecao = (typeof COLECOES)[number];
 
-const NOME = 'ovitrampa', VERSAO = 1;
+const NOME = 'ovitrampa', VERSAO = 2; // 2: coleção de agentes
 let conexao: Promise<IDBDatabase> | null = null;
 
 function abrir(): Promise<IDBDatabase> {
