@@ -20,9 +20,6 @@ button.on{background:var(--acc2);border-color:var(--acc);color:#fff}
 .ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-4px}
 header button{display:inline-flex;align-items:center;gap:6px}
 .ib .ic{width:21px;height:21px}
-#menu>button,#menu .grp>button{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;line-height:1.25}
-#menu .grp.ex>button{flex-wrap:wrap}
-#menu button small{flex-basis:100%;margin-left:30px}
 .big{display:flex;align-items:center;gap:12px}.big .ic{width:24px;height:24px}
 .link{display:inline-flex;align-items:center;gap:6px}
 input[type=text],input[type=number],select{background:#161a21;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;font-size:16px}
@@ -97,14 +94,39 @@ footer b{color:var(--ink);font-weight:500}
 #toast{position:fixed;left:50%;top:120px;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:25}
 #toast.show{opacity:1}
 .danger{color:var(--danger)}
-#menu{display:none;position:fixed;top:58px;left:10px;z-index:8;flex-direction:column;align-items:stretch;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);width:min(380px,calc(100vw - 20px));max-height:calc(100vh - 70px);overflow:auto}
 body.menu #menu{display:flex}
-#menu .mh{margin:6px 2px 0;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
-#menu .grp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#menu .grp.ex{grid-template-columns:1fr}
-#menu button{min-height:46px;text-align:left}
-#menu button small{display:block;color:var(--mute);font-size:12px}
+#menu{display:none;position:fixed;z-index:9;right:12px;top:62px;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:10px 18px 16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 16px 40px rgba(0,0,0,.45)}
+#menu .mh{margin:16px 2px 8px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
+.handle{display:block;align-self:center;width:44px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px}
+.mtitle{font-size:20px;margin:2px 0 4px}
+.mlist{display:flex;flex-direction:column}
+.mrow{display:flex;align-items:center;gap:14px;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 2px;min-height:52px;font-size:16px;text-align:left;color:var(--ink)}
+.mrow:hover{border-color:var(--line);background:rgba(127,127,127,.06)}
+.mrow>span{flex:1}
+.mrow .ic+.ic,.mrow>svg:last-child:not(:first-child){width:18px;height:18px;color:var(--mute)}
+.mlist .mrow:last-child{border-bottom:0}
+.mrow.accent{color:var(--acc);border-bottom:0;border-top:1px solid var(--line);margin-top:12px}
+.mtoggle{cursor:pointer;border-bottom:0;font-size:14px;color:var(--mute)}
+.mtoggle input{width:20px;height:20px;accent-color:var(--acc);margin:0 2px}
+.mgrid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:380px){.mbtn{font-size:14px}.mbtn .ic{width:18px;height:18px}}
+.mbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;font-size:15px;padding:8px;white-space:nowrap}
+.mtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 4px;border-radius:14px;min-height:76px;font-size:14px;font-weight:600}
+.mtile .ic{width:24px;height:24px}
+header{gap:8px}
+.hbtn{min-width:44px;min-height:42px;padding:6px 10px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#bNome{background:transparent;border:0;font-size:17px;font-weight:600;padding:6px 8px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border-radius:10px}
+#bNome:hover{background:rgba(127,127,127,.12)}
+#nomeIn{font-size:17px;font-weight:600;max-width:46vw;padding:6px 8px}
+.fabs{position:absolute;right:12px;bottom:190px;display:flex;flex-direction:column;gap:10px;z-index:3}
+.fab{width:52px;height:52px;padding:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;background:rgba(34,39,49,.94);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.45);color:var(--ink)}
+.fab .ic{width:22px;height:22px}
+.fab.on{background:var(--acc2);border-color:var(--acc);color:#fff}
+.fab[hidden]{display:none}
+body.claro .fab{background:rgba(255,255,255,.96)}
 @media(min-width:901px){#bPanel{display:none}}
+#sideClose{background:none;border:0;min-height:26px;padding:8px 40px;margin:-4px auto 0}
 .mob,.sm{display:none}
 .ovl{position:fixed;inset:0;background:rgba(8,10,14,.75);z-index:20;display:grid;place-items:center;padding:16px}
 .ovl[hidden]{display:none}
@@ -143,15 +165,12 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #sideClose{order:-2}
   header{gap:4px}
   #bUndo,#bRedo{padding:6px 8px}
-  #bPanel{padding:6px 8px}
   #side{gap:16px}
   #layers{display:grid;grid-template-columns:1fr 1fr;gap:4px}
   .layer{margin:0;font-size:13px;padding:6px 8px}
   .mob{display:block}
   #bMenu{font-size:20px;min-width:44px}
-  #menu{top:56px;left:8px}
   header .lg{display:none}header .sm{display:inline}
-  #bHelp{margin-left:auto;padding:6px 10px}
   #hint{font-size:12px;padding:6px 10px;top:8px;left:8px;max-width:calc(100% - 84px);transition:opacity .4s}
   #modeBtn{top:8px;right:8px;width:54px;height:54px}
   #hint.gone{opacity:0}
@@ -161,6 +180,11 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #actbar{bottom:10px}
 }
 @media(max-width:700px){
+  #menu{left:0;right:0;top:auto;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;border-bottom:0;padding:8px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+  .fabs{bottom:16px;right:10px}
+  #bHelp{display:none}
+  header{padding:6px 8px;gap:4px}
+  #bNome{max-width:40vw}
   #toolDots{display:flex}
   main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
   #stage{grid-row:1}
@@ -206,45 +230,44 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
 </head>
 <body>
 <header>
-  <button id="bMenu" title="Menu: abrir, guardar, satélite, enviar" aria-label="Menu"><i data-ic="menu"></i><span class="lg"> Menu</span></button>
-  <h1>Editor cartográfico</h1>
-  <div id="menu">
-    <p class="mh">Meu mapa</p>
-    <div class="grp">
-      <button id="bHome"><i data-ic="home"></i>Início</button>
-      <button id="bHelp2"><i data-ic="help"></i>Como usar</button>
-      <button id="bOpen" title="Abrir um mapa guardado (.json)"><i data-ic="open"></i>Abrir mapa guardado</button>
-      <button id="bProj" title="Baixa uma cópia do mapa para guardar ou levar para outro aparelho"><i data-ic="save"></i>Guardar cópia do mapa</button>
-      <button id="bNew" title="Começar um mapa vazio"><i data-ic="new"></i>Novo mapa</button>
+  <button id="bBack" class="hbtn" title="Início" aria-label="Início"><i data-ic="back"></i></button>
+  <button id="bNome" title="Toque para dar nome ao mapa"><span id="nomeTx">Meu mapa</span></button>
+  <div class="grp" style="margin-left:auto">
+    <button id="bUndo" class="hbtn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><i data-ic="undo"></i><span class="lg"> Desfazer</span></button>
+    <button id="bRedo" class="hbtn" title="Refazer (Ctrl+Y)" aria-label="Refazer"><i data-ic="redo"></i><span class="lg"> Refazer</span></button>
+  </div>
+  <button id="bHelp" class="hbtn" title="Como usar"><i data-ic="help"></i><span class="lg">Ajuda</span></button>
+  <button id="bMenu" class="hbtn" title="Menu: abrir, salvar, fundo, exportar" aria-label="Menu"><i data-ic="menu"></i><span class="lg"> Menu</span></button>
+  <div id="menu" role="dialog" aria-label="Opções do mapa">
+    <span class="handle" aria-hidden="true"></span>
+    <h2 class="mtitle">Opções do mapa</h2>
+    <div class="mlist">
+      <button id="bHome" class="mrow"><i data-ic="home"></i><span>Início</span><i data-ic="chev"></i></button>
+      <button id="bNew" class="mrow" title="Começar um mapa vazio"><i data-ic="new"></i><span>Novo mapa</span><i data-ic="chev"></i></button>
+      <button id="bOpen" class="mrow" title="Abrir um mapa salvo (.json)"><i data-ic="open"></i><span>Abrir mapa salvo</span><i data-ic="chev"></i></button>
+      <button id="bProj" class="mrow" title="Baixa uma cópia do mapa para guardar ou levar para outro aparelho"><i data-ic="save"></i><span>Salvar uma cópia</span><i data-ic="chev"></i></button>
     </div>
     <p class="mh">Fundo do mapa</p>
-    <div class="grp">
-      <button id="bLive" title="Foto de satélite ao vivo, com a localização exata de cada ponto"><i data-ic="sat"></i>Satélite ao vivo</button>
-      <button id="bImg" title="Usar uma foto ou print como fundo"><i data-ic="image"></i>Usar foto ou print</button>
+    <div class="mgrid2">
+      <button id="bLive" class="mbtn" title="Foto de satélite ao vivo, com a localização exata de cada ponto"><i data-ic="sat"></i><span>Satélite</span></button>
+      <button id="bImg" class="mbtn" title="Usar uma foto ou print como fundo"><i data-ic="image"></i><span>Foto ou print</span></button>
     </div>
-    <p class="mh">Enviar ou imprimir</p>
-    <div class="grp ex">
-      <button id="bPng"><i data-ic="print"></i>Imagem (PNG)<small>Para ver, imprimir ou mandar no WhatsApp</small></button>
-      <button id="bSvg"><i data-ic="share"></i>SVG<small>Para o app das ovitrampas</small></button>
-      <button id="bKml"><i data-ic="globe"></i>KML<small>Para abrir no Google Earth</small></button>
-      <button id="bGeoJ"><i data-ic="map"></i>GeoJSON<small>Para programas de mapa (QGIS)</small></button>
+    <p class="mh">Exportar</p>
+    <div class="mtiles">
+      <button id="bPng" class="mtile" title="Imagem para ver, imprimir ou mandar no WhatsApp" data-tip="PNG: imagem para ver, imprimir ou mandar no WhatsApp"><i data-ic="image"></i><span>PNG</span></button>
+      <button id="bSvg" class="mtile" title="Para o app das ovitrampas" data-tip="SVG: para o app das ovitrampas"><i data-ic="share"></i><span>SVG</span></button>
+      <button id="bKml" class="mtile" title="Para abrir no Google Earth" data-tip="KML: para abrir no Google Earth"><i data-ic="globe"></i><span>KML</span></button>
+      <button id="bGeoJ" class="mtile" title="Para programas de mapa (QGIS)" data-tip="GeoJSON: para programas de mapa, como o QGIS"><i data-ic="map"></i><span>GeoJSON</span></button>
     </div>
-    <label class="row2 mute" id="frameOpt" title="Os cantos do arquivo exportado ficam iguais aos cantos da foto de fundo"><input type="checkbox" id="exFrame" style="width:20px;height:20px;accent-color:var(--acc)">Recortar no tamanho da foto de fundo</label>
+    <label class="mrow mtoggle" id="frameOpt" title="Os cantos do arquivo exportado ficam iguais aos cantos da foto de fundo"><input type="checkbox" id="exFrame"><span>Recortar no tamanho da foto de fundo</span></label>
     <p class="mh">Preferências</p>
-    <div class="grp">
-      <button id="bTips" title="Mostrar ou esconder as dicas na tela"><i data-ic="tip"></i><span>Dicas: ligadas</span></button>
-      <button id="bTema" title="Trocar entre tema escuro e claro"><i data-ic="sun"></i><span>Tema claro</span></button>
-      <button id="bPen" title="S Pen desenha, dedo só navega (P)"><i data-ic="pen"></i>Modo S Pen</button>
+    <div class="mlist">
+      <button id="bTips" class="mrow" title="Mostrar ou esconder as dicas na tela"><i data-ic="tip"></i><span>Dicas: ligadas</span></button>
+      <button id="bTema" class="mrow" title="Trocar entre tema escuro e claro"><i data-ic="sun"></i><span>Tema claro</span></button>
+      <button id="bPen" class="mrow" title="S Pen desenha, dedo só navega (P)"><i data-ic="pen"></i><span>Modo S Pen</span></button>
     </div>
+    <button id="bHelp2" class="mrow accent"><i data-ic="help"></i><span>Como usar</span><i data-ic="chev"></i></button>
   </div>
-  <div class="sep"></div>
-  <div class="grp">
-    <button id="bUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><i data-ic="undo"></i><span class="lg"> Desfazer</span></button>
-    <button id="bRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><i data-ic="redo"></i><span class="lg"> Refazer</span></button>
-  </div>
-
-  <button id="bHelp" title="Como usar" style="margin-left:auto"><i data-ic="help"></i>Ajuda</button>
-  <button id="bPanel" title="Opções do que está selecionado">Opções</button>
   <input type="file" id="fImg" accept="image/*" hidden>
   <input type="file" id="fProj" accept=".json,application/json" hidden>
 </header>
@@ -275,17 +298,18 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
     <div id="attr" style="display:none"></div>
     <div id="loupe"><svg><g id="loupeG"><use href="#world"/></g></svg></div>
     <div id="actbar"><button id="aUndo" title="Remover último ponto">Desfazer ponto</button><button id="aOk" class="ok">Concluir</button><button id="aCancel">Cancelar</button></div>
+    <div class="fabs"><button id="bLocate" class="fab" title="Ir para onde eu estou (GPS)" data-tip="Mostrar onde você está agora (GPS)" hidden><i data-ic="locate"></i></button><button id="bPanel" class="fab" title="Ajustes do que está selecionado" data-tip="Ajustes: nome, tipo e cor do que está selecionado"><i data-ic="gear"></i><span>Ajustes</span></button></div>
     <div id="zoombar"><button id="zIn" title="Aproximar (+)">+</button><button id="zOut" title="Afastar (−)">−</button><button id="zFit" title="Enquadrar tudo (0)" style="font-size:14px">⤢</button></div>
   </div>
   <aside id="side">
-    <button id="sideClose" class="mob">Fechar ✕</button>
+    <button id="sideClose" class="mob" aria-label="Fechar painel"><span class="handle"></span></button>
     <section id="secLayers">
       <h2>O que aparece no mapa</h2>
       <div id="layers"></div>
     </section>
     <hr>
     <section id="secProps">
-      <h2>Ajustes</h2>
+      <h2 id="propsTitle">Ajustes</h2>
       <div id="props"></div>
     </section>
     <hr>
@@ -337,6 +361,8 @@ const IC={menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',undo:'<path d="M9 14L4 9l5-
   check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',pin:'<path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   play:'<path d="M7 4l13 8-13 8z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',chev:'<path d="M9 6l6 6-6 6"/>',locate:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]||''}</svg>`;
 document.querySelectorAll('i[data-ic]').forEach(e=>{e.outerHTML=ic(e.dataset.ic);});
@@ -807,6 +833,7 @@ function renderEdit(){
       h+=`<path d="M${pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="#a98bff33" stroke="#a98bff" stroke-width="${2/k}" pointer-events="none"/>`;}
     h+=draw.filter(p=>!p.fill).map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${5/k}" fill="#fff" stroke="#7c5cff" stroke-width="${2/k}" pointer-events="none"/>`).join('');
   }
+  if(myPos&&isLive()){const q=liveXY(myPos.lat,myPos.lon),F=geoFit(),ra=F?myPos.acc/F.mpp:0;h+=`<circle cx="${q.x}" cy="${q.y}" r="${ra}" fill="#3b82f622" stroke="#3b82f6" stroke-width="${1.5/k}" pointer-events="none"/><circle cx="${q.x}" cy="${q.y}" r="${7/k}" fill="#3b82f6" stroke="#fff" stroke-width="${3/k}" pointer-events="none"/>`;}
   if(areaRect){const r=normRect(areaRect);h+=`<rect x="${r.x0}" y="${r.y0}" width="${r.x1-r.x0}" height="${r.y1-r.y0}" fill="#7cffb222" stroke="#7cffb2" stroke-width="${2.5/k}" stroke-dasharray="${8/k} ${5/k}" pointer-events="none"/>`+[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${5/k}" fill="#7cffb2" pointer-events="none"/>`).join('');}
   if(hover&&(isDraw())&&hover.snap)h+=`<circle cx="${hover.x}" cy="${hover.y}" r="${9/k}" fill="none" stroke="#7cffb2" stroke-width="${2.5/k}" pointer-events="none"/>`;
   if(tool==='geo'||sel?.k==='g')h+=geoMarks(k);
@@ -1113,7 +1140,8 @@ function setColor(id,c){const el=$('#'+id);if(!el)return;el.value=c;el.dispatchE
 function waterChips(cur){return `<div id="types" style="grid-template-columns:1fr 1fr">${Object.entries(WATER).map(([k,o])=>`<button data-wk="${k}" class="${cur===k?'on':''}"><svg viewBox="0 0 60 20"><path d="M4 12c8-8 14 4 26-2s16 2 26-4" fill="none" stroke="${k==='rio'?'#3a78c2':o.color}" stroke-width="${k==='rio'?10:4}" stroke-linecap="round"/>${k==='rio'?`<path d="M4 12c8-8 14 4 26-2s16 2 26-4" fill="none" stroke="${o.color}" stroke-width="7" stroke-linecap="round"/>`:''}</svg>${o.n}</button>`).join('')}</div>`;}
 function field(lbl,html){return `<div class="row"><label>${lbl}</label>${html}</div>`;}
 let selGroup=[];
-function renderProps(){
+function renderProps(){renderProps0();const t=$('#propsTitle');if(t)t.textContent=tituloProps();$('#bPanel').classList.toggle('on',!!sel&&['s','b','h','w','n'].includes(sel.k));}
+function renderProps0(){
   const el=$('#props');let h='';
   if(tool==='geo'||sel?.k==='g'){el.innerHTML=geoProps();updGeoInfo();return;}
   if(sel?.k==='s'){const s=S.streets.find(o=>o.id===sel.id);if(!s){sel=null;return renderProps();}
@@ -1263,7 +1291,16 @@ $('#search').oninput=renderList;
 $('#list').onclick=e=>{const d=e.target.closest('[data-id]');if(!d)return;sel={k:'s',id:d.dataset.id};
   const pts=groupOf(S.streets.find(s=>s.id===sel.id)).flatMap(streetPts);fitTo(pts,.5);renderEdit();renderProps();renderList();};
 
-function all(){$('#frameOpt').style.display=S.img&&!S.live?'':'none';renderImg();renderMap();renderEdit();renderProps();renderList();renderLayers();}
+function tituloProps(){
+  if(sel?.k==='s'){const o=S.streets.find(x=>x.id===sel.id);return o?(o.name||'Rua sem nome'):'Ajustes';}
+  if(sel?.k==='b'){const o=S.blocks.find(x=>x.id===sel.id);return o?('Quarteirão '+(o.num??'sem número')):'Ajustes';}
+  if(sel?.k==='h'){const o=S.hoods.find(x=>x.id===sel.id);return o?o.name:'Ajustes';}
+  if(sel?.k==='w'){const o=(S.waters||[]).find(x=>x.id===sel.id);return o?(o.name||'Córrego'):'Ajustes';}
+  if(sel?.k==='n')return 'Ponto';
+  if(tool==='geo'||sel?.k==='g')return 'Coordenadas';
+  if(sel?.k==='img'||(tool==='select'&&!sel&&(S.live||S.img)))return S.live?'Satélite ao vivo':'Foto de fundo';
+  return {street:'Novas ruas',water:'Novos córregos',number:'Numerar quarteirões'}[tool]||'Ajustes';}
+function all(){mostrarNome();$('#bLocate').hidden=!isLive();$('#frameOpt').style.display=S.img&&!S.live?'':'none';renderImg();renderMap();renderEdit();renderProps();renderList();renderLayers();}
 
 /* ---------- enquadrar ---------- */
 function norm(){S.geo??={pts:[]};S.geo.pts??=[];S.waters??=[];S.layers??={};if(S.layers.water===undefined)S.layers.water=true;S.def??={};S.def.water??={kind:'corrego',w:4};}
@@ -1446,8 +1483,8 @@ $('#stage').addEventListener('drop',e=>{e.preventDefault();const file=e.dataTran
 $('#bOpen').onclick=()=>$('#fProj').click();
 $('#fProj').onchange=e=>{const file=e.target.files[0];if(file)openProject(file);e.target.value='';};
 function openProject(file){file.text().then(t=>{try{const o=JSON.parse(t);if(!o.nodes||!o.streets)throw 0;snapshot();S={...blank(),...o};norm();sel=null;draw=[];all();fit();save();toast('Projeto aberto');}catch{toast('Arquivo de projeto inválido');}});}
-$('#bNew').onclick=()=>{if(S.streets.length||S.img){if(!$('#bNew').dataset.c){$('#bNew').dataset.c=1;$('#bNew').textContent='Toque de novo para confirmar';setTimeout(()=>{delete $('#bNew').dataset.c;$('#bNew').innerHTML=ic('new')+'Novo mapa';},3000);return;}}
-  delete $('#bNew').dataset.c;$('#bNew').innerHTML=ic('new')+'Novo mapa';document.body.classList.remove('menu');snapshot();S=blank();sel=null;draw=[];view={x:0,y:0,k:1};setView();all();save();toast('Mapa novo começado.',{label:'Desfazer',fn:undo});};
+$('#bNew').onclick=()=>{if(S.streets.length||S.img){if(!$('#bNew').dataset.c){$('#bNew').dataset.c=1;$('#bNew span').textContent='Toque de novo para confirmar';setTimeout(()=>{delete $('#bNew').dataset.c;$('#bNew span').textContent='Novo mapa';},3000);return;}}
+  delete $('#bNew').dataset.c;$('#bNew span').textContent='Novo mapa';document.body.classList.remove('menu');snapshot();S=blank();sel=null;draw=[];view={x:0,y:0,k:1};setView();all();save();toast('Mapa novo começado.',{label:'Desfazer',fn:undo});};
 
 function exportSVG(){
   const pts=bounds().filter(Boolean);if(!Object.keys(S.nodes).length&&!(S.waters||[]).length){toast('Nada para exportar ainda');return null;}
@@ -1493,8 +1530,8 @@ $('#bPng').onclick=()=>{const o=exportSVG();if(!o)return;const sc=o.nat?Math.min
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(o.text);};
 $('#bProj').onclick=()=>{try{localStorage.setItem(BK,Date.now());}catch{}download(`projeto-mapa-${stamp()}.json`,new Blob([JSON.stringify(S)],{type:'application/json'}));}
 $('#bLive').onclick=()=>{if(isLive()){sel={k:'img'};setTool('select');document.body.classList.remove('menu');document.body.classList.add('panel');return;}
-  const b=$('#bLive');if((S.streets.length||S.img||S.hoods.length||(S.waters||[]).length)&&!b.dataset.c){b.dataset.c=1;b.textContent='Toque de novo: começa um mapa novo';setTimeout(()=>{delete b.dataset.c;b.innerHTML=ic('sat')+'Satélite ao vivo';},3000);return;}
-  delete b.dataset.c;b.innerHTML=ic('sat')+'Satélite ao vivo';document.body.classList.remove('menu');startLive();};
+  const b=$('#bLive');if((S.streets.length||S.img||S.hoods.length||(S.waters||[]).length)&&!b.dataset.c){b.dataset.c=1;b.querySelector('span').textContent='Toque de novo: mapa novo';setTimeout(()=>{delete b.dataset.c;b.querySelector('span').textContent='Satélite';},3000);return;}
+  delete b.dataset.c;b.querySelector('span').textContent='Satélite';document.body.classList.remove('menu');startLive();};
 $('#liveRetry').onclick=()=>{$('#liveMsg').hidden=true;tileOk=0;tileBad=0;const g=$('#gImg');delete g.dataset.live;tileEls.clear();g.innerHTML='';renderTiles();clearTimeout(liveT);liveT=setTimeout(()=>{if(isLive()&&!tileOk)$('#liveMsg').hidden=false;},9000);};
 $('#bGeoJ').onclick=exportGeoJSON;$('#bKml').onclick=exportKML;
 $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
@@ -1510,6 +1547,20 @@ $('#bPen').onclick=()=>{setPen(!penMode);toast(penMode?'Modo S Pen: a caneta des
 try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}catch{}
 $('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
 $('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.toggle('panel');};
+$('#bBack').onclick=()=>{document.body.classList.remove('menu','panel');showWelcome();};
+// nome do mapa no topo: tocar para renomear
+function mostrarNome(){$('#nomeTx').textContent=S.nome||'Meu mapa';}
+$('#bNome').onclick=()=>{const b=$('#bNome');if($('#nomeIn'))return;const inp=document.createElement('input');inp.id='nomeIn';inp.type='text';inp.value=S.nome||'';inp.placeholder='Nome do mapa';inp.maxLength=60;
+  b.hidden=true;b.after(inp);inp.focus();inp.select();
+  let feito=false;const fim=ok=>{if(feito)return;feito=true;if(ok){const v=inp.value.trim();if(v!==(S.nome||'')){snapshot();S.nome=v;save();}}inp.remove();b.hidden=false;mostrarNome();};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')fim(true);if(e.key==='Escape')fim(false);});inp.addEventListener('blur',()=>fim(true));};
+// onde eu estou (GPS), no satélite ao vivo
+let myPos=null;
+$('#bLocate').onclick=()=>{if(!isLive()){toast('A localização funciona com o Satélite ao vivo.');return;}if(!navigator.geolocation){toast('Este aparelho não informa a localização.');return;}
+  toast('Procurando sua localização…',null,6000);
+  navigator.geolocation.getCurrentPosition(p=>{myPos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};const q=liveXY(myPos.lat,myPos.lon),r=svg.getBoundingClientRect();
+    view.k=Math.max(view.k,2);view.x=r.width/2-q.x*view.k;view.y=r.height/2-q.y*view.k;setView();toast(`Você está aqui (precisão de uns ${Math.round(myPos.acc)} m)`,null,3000);},
+    e=>toast(e.code===1?'A localização está bloqueada. Permita no navegador.':'Não consegui achar sua localização.',null,5000),{enableHighAccuracy:true,timeout:20000});};
 $('#sideClose').onclick=()=>document.body.classList.remove('panel');
 function setTema(claro){document.body.classList.toggle('claro',claro);const b=$('#bTema');if(b)b.innerHTML=ic(claro?'moon':'sun')+'<span>'+(claro?'Tema escuro':'Tema claro')+'</span>';
   try{localStorage.setItem('editor-cartografico-tema',claro?'claro':'');}catch{}}
@@ -1532,7 +1583,7 @@ try{setTips(localStorage.getItem('editor-cartografico-dicas')!=='off');}catch{se
   document.addEventListener('click',e=>{if(tShown){tShown=false;e.preventDefault();e.stopPropagation();}},true);
   document.addEventListener('contextmenu',e=>{if(e.target.closest?.('[data-tip],button[title]'))e.preventDefault();});}
 $('#bMenu').onclick=e=>{e.stopPropagation();document.body.classList.remove('panel');document.body.classList.toggle('menu');};
-$('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='bNew'&&b.id!=='bLive')document.body.classList.remove('menu');});
+$('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!['bNew','bLive','bTips','bTema','bPen'].includes(b.id))document.body.classList.remove('menu');});
 svg.addEventListener('pointerdown',()=>document.body.classList.remove('menu'),true);
 document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('#menu,#bMenu'))document.body.classList.remove('menu');});
 const hasContent=()=>!!(S.streets.length||S.hoods.length||S.blocks.length||(S.waters||[]).length||S.img||isLive()||(S.geo?.pts||[]).length);
