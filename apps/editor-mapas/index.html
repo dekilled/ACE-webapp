@@ -38,6 +38,7 @@ main{display:grid;grid-template-columns:74px minmax(0,1fr) 290px;min-height:0}
 #tools button kbd{position:absolute;right:3px;top:1px;font-size:10px;color:var(--mute);font-family:inherit}
 #tools button.on kbd{color:#e6dcff}
 #toolDots{display:none}
+#nav4{display:none}
 .tfill{display:none}
 #attr{position:absolute;left:6px;bottom:4px;font-size:10px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;pointer-events:none;opacity:.85}
 #stage{position:relative;overflow:hidden;background:#0f1216;touch-action:none}
@@ -161,6 +162,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   header button{min-height:42px;padding:6px 9px;font-size:14px}
   header .grp{flex-wrap:nowrap;gap:4px}
   #toast{top:auto;bottom:calc(88px + env(safe-area-inset-bottom,0px));font-size:14px;max-width:92vw;text-align:center}
+  body.desenho #toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   #side hr{display:none}
   #secProps{order:-1}
   #sideClose{order:-2}
@@ -181,15 +183,26 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #actbar{bottom:10px}
 }
 @media(max-width:700px){
-  #menu{left:0;right:0;top:auto;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;border-bottom:0;padding:8px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+  #menu{left:0;right:0;top:auto;bottom:calc(66px + env(safe-area-inset-bottom,0px));width:auto;max-height:calc(100vh - 140px);border-radius:24px 24px 0 0;border-bottom:0;padding:8px 20px 16px;box-shadow:0 -10px 30px rgba(0,0,0,.45)}
+  body.menu #n4Menu{background:var(--acc2);color:#fff}
+  body.menu #tools{display:none}
   .fabs{bottom:16px;right:10px}
   #bHelp{display:none}
   header{padding:6px 8px;gap:4px}
   #bNome{max-width:40vw}
-  #toolDots{display:flex}
   main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
   #stage{grid-row:1}
-  #tools{grid-row:2;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));overflow:visible}
+  /* barra de 4 modos; as ferramentas de desenho aparecem numa fileira acima dela, só no modo Desenhar */
+  #nav4{grid-row:2;display:flex;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
+  #nav4 button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:0;background:transparent;border-radius:14px;color:var(--mute);font-size:11.5px;font-weight:600}
+  #nav4 button .ic{width:22px;height:22px}
+  #nav4 button.on{background:var(--acc2);color:#fff}
+  #tools{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:6;display:none;flex-direction:row;border-right:0;border-top:1px solid var(--line);background:var(--panel);padding:6px 0;box-shadow:0 -8px 20px rgba(0,0,0,.35)}
+  body.desenho #tools{display:flex}
+  #tools button[data-t=pan]{display:none}
+  #modeBtn,#bMenu{display:none}
+  body.desenho #actbar{bottom:84px}
+  body.desenho #saveChip{bottom:92px}body.desenho #attr{bottom:76px}
   /* barra de baixo: 5 botões iguais por vez; deslizar troca o grupo inteiro */
   #tools{justify-content:flex-start;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding-left:0;padding-right:0}
   #tools::-webkit-scrollbar{display:none}
@@ -199,7 +212,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #tools button.on{background:var(--acc2);border-color:var(--acc)}
   #tools button svg{width:22px;height:22px}
   #tools .tl{font-size:11px}
-  #toolDots{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(61px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;pointer-events:none;z-index:4}
+  #toolDots{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(130px + env(safe-area-inset-bottom,0px));display:none;gap:6px;pointer-events:none;z-index:7}
+  body.desenho #toolDots{display:flex}
   #toolDots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
   #toolDots i.on{background:var(--acc)}
   #tools button kbd{display:none}
@@ -275,6 +289,12 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
 <main>
   <nav id="tools"></nav>
   <div id="toolDots" aria-hidden="true"></div>
+  <nav id="nav4" aria-label="Modos">
+    <button id="n4Mover" data-tip="Mover: só arrasta e aproxima o mapa, sem mexer em nada"><i data-ic="hand"></i><span>Mover</span></button>
+    <button id="n4Desenhar" data-tip="Desenhar e editar: ruas, quadras, bairros, córregos…"><i data-ic="pencil"></i><span>Desenhar</span></button>
+    <button id="n4Fundo" data-tip="Trocar a vista: só a foto, foto com o mapa, ou só o mapa"><i data-ic="layers"></i><span>Ambos</span></button>
+    <button id="n4Menu" data-tip="Opções do mapa: abrir, salvar, fundo, exportar"><i data-ic="menu"></i><span>Menu</span></button>
+  </nav>
   <div id="stage" class="over">
     <svg id="svg" xmlns="http://www.w3.org/2000/svg">
       <defs id="defs"></defs>
@@ -362,6 +382,7 @@ const IC={menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',undo:'<path d="M9 14L4 9l5-
   check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',pin:'<path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   play:'<path d="M7 4l13 8-13 8z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5M14 11.5V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6.5 7S5 17.5 4 15l-1.3-3a1.5 1.5 0 0 1 2.6-1.4L8 13"/>',pencil:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',chev:'<path d="M9 6l6 6-6 6"/>',locate:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'};
@@ -709,7 +730,7 @@ function liveLocate(){if(!navigator.geolocation){toast('Este aparelho não infor
   toast('Procurando sua localização…',null,8000);
   navigator.geolocation.getCurrentPosition(p=>{view.k=Math.max(view.k,3);liveGo({lat:p.coords.latitude,lon:p.coords.longitude});},
     e=>toast(e.code===1?'A localização está bloqueada. Permita no navegador, ou procure a cidade pelo nome.':'Não consegui achar sua localização. Procure a cidade pelo nome.',null,6000),{enableHighAccuracy:true,timeout:15000});}
-function startLive(){snapshot();S=blank();S.live={z:17,ox:null,oy:null,maxZ:20,op:1,src:'esri'};sel={k:'img'};draw=[];view={x:0,y:0,k:1};setMode('sat');setTool('select');all();save();
+function startLive(){snapshot();S=blank();S.live={z:17,ox:null,oy:null,maxZ:20,op:1,src:'esri'};sel={k:'img'};draw=[];view={x:0,y:0,k:1};setMode('sat');setTool('pan');all();save();
   document.body.classList.remove('menu');document.body.classList.add('panel');setTimeout(()=>$('#lQ')?.focus(),80);
   if(window.claude||/claude|anthropic/.test(location.hostname))toast('Atenção: dentro do Claude a foto de satélite não carrega. Use o arquivo baixado no navegador.',null,7000);}
 function renderImg(){
@@ -906,7 +927,9 @@ function medianPaths(s,at){
 function isEnd(id){return S.streets.some(s=>s.nodes[0]===id||s.nodes[s.nodes.length-1]===id);}
 
 /* ---------- ferramentas ---------- */
-let hintT=null;
+let hintT=null,ultimaFerramenta='select';
+function syncNav4(){const mov=tool==='pan',a=document.getElementById('n4Mover'),b=document.getElementById('n4Desenhar');if(!a)return;
+  a.classList.toggle('on',mov);b.classList.toggle('on',!mov);document.body.classList.toggle('desenho',!mov);}
 let hiddenTips=[];try{hiddenTips=JSON.parse(localStorage.getItem('editor-cartografico-dicas-ocultas')||'[]');}catch{}
 function setTips(on){document.body.classList.toggle('semdicas',!on);const b=document.getElementById('bTips');if(b)b.innerHTML=ic('tip')+'<span>Dicas: '+(on?'ligadas':'desligadas')+'</span>';
   try{localStorage.setItem('editor-cartografico-dicas',on?'':'off');}catch{}}
@@ -918,22 +941,22 @@ const TOOLS=[
  {id:'block',k:'K',name:'Quarteirão manual',ic:'<path d="M4 5h16v14H4z" stroke-dasharray="3 2"/><path d="M9 12h6M12 9v6"/>',lb:'Quadra',hd:'Desenha um quarteirão que não fecha com ruas.',hint:'Para quarteirão que não fecha com ruas. Toque nos cantos; entre dois pontos na mesma rua, o contorno segue a rua sozinho. Termine no primeiro ponto ou em Concluir.'},
  {id:'water',k:'W',name:'Hidrografia (córregos e rios)',ic:'<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/>',lb:'Córrego',hd:'Desenha córregos e rios.',hint:'Toque ao longo do córrego ou rio. Ao terminar, toque em Concluir.'},
  {id:'geo',k:'G',name:'Coordenadas (pontos de controle)',ic:'<path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',lb:'Local',hd:'Mostra a latitude e longitude de um ponto.',hint:'Toque num ponto que você conhece na foto e cole a coordenada dele em Opções.'},
- {id:'pan',k:'H',name:'Mover vista',ic:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',lb:'Arrastar',hd:'Só move o mapa, sem mexer em nada.',hint:'Arraste para mover o mapa. Dois dedos (ou a rodinha do mouse) aproximam e afastam.'},
+ {id:'pan',k:'H',name:'Mover (só navegar)',ic:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',lb:'Mover',hd:'Só move o mapa, sem mexer em nada.',hint:'Arraste para mover o mapa. Dois dedos (ou a rodinha do mouse) aproximam e afastam.'},
  {id:'erase',k:'E',name:'Apagar',ic:'<path d="M6 6l12 12M18 6L6 18"/>',lb:'Apagar',hd:'Apaga o que você tocar.',hint:'Toque no que quer apagar. Apagou errado? Toque em Desfazer no aviso que aparece.'},
 ];
 $('#tools').innerHTML=TOOLS.map(t=>`<button data-t="${t.id}" title="${t.name} (${t.k})" data-tip="${t.lb}: ${t.hd}"><svg viewBox="0 0 24 24">${t.ic}</svg><span class="tl">${t.lb}</span><kbd>${t.k}</kbd></button>`).join('');
-$('#tools').insertAdjacentHTML('beforeend','<span class="tfill" aria-hidden="true"></span>'.repeat((5-TOOLS.length%5)%5));
+$('#tools').insertAdjacentHTML('beforeend','<span class="tfill" aria-hidden="true"></span>'.repeat((5-(TOOLS.length-1)%5)%5));
 function touchUI(){return matchMedia('(pointer:coarse)').matches;}
 const forMouse=x=>touchUI()?x:x.replace(/\bToque\b/g,'Clique').replace(/\btoque\b/g,'clique').replace(/Dois dedos \(ou a rodinha do mouse\)/,'A rodinha do mouse');
-function setTool(t){if(draw.length&&t!==tool)finishDraw();tool=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));showToolPage(t);toolPages();
+function setTool(t){if(draw.length&&t!==tool)finishDraw();tool=t;if(t!=='pan')ultimaFerramenta=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));showToolPage(t);toolPages();syncNav4();
   const T=TOOLS.find(o=>o.id===t);$('#fTool').textContent=T.name;clearTimeout(hintT);$('#hint').classList.remove('gone');if(matchMedia('(max-width:700px),(max-height:520px)').matches)hintT=setTimeout(()=>$('#hint').classList.add('gone'),4000);
   const dica=forMouse(t==='geo'&&isLive()?'Toque em qualquer lugar para ver a coordenada (latitude e longitude).':T.hint)+(penMode&&['street','hood','water','block'].includes(t)?' Modo S Pen: encoste a caneta, ajuste com a lupa e levante para marcar. Dedo arrasta; dois dedos dão zoom.':'');$('#hintTx').textContent=dica;$('#hint').hidden=hiddenTips.includes(t);svg.style.cursor=t==='pan'?'grab':t==='select'?'default':'crosshair';renderEdit();renderProps();}
 // páginas da barra de ferramentas no celular (5 por vez)
-function toolPages(){const nav=$('#tools'),n=Math.ceil(TOOLS.length/5),w=nav.clientWidth||1,pg=Math.round(nav.scrollLeft/w);
+function toolPages(){const nav=$('#tools'),n=Math.ceil((TOOLS.length-1)/5),w=nav.clientWidth||1,pg=Math.round(nav.scrollLeft/w);
   $('#toolDots').innerHTML=n>1?Array.from({length:n},(_,i)=>`<i class="${i===pg?'on':''}"></i>`).join(''):'';}
 $('#tools').addEventListener('scroll',()=>requestAnimationFrame(toolPages),{passive:true});
 addEventListener('resize',toolPages);
-function showToolPage(t){const nav=$('#tools');if(nav.scrollWidth<=nav.clientWidth+4)return;const i=TOOLS.findIndex(o=>o.id===t),pg=Math.floor(i/5);
+function showToolPage(t){const nav=$('#tools');if(nav.scrollWidth<=nav.clientWidth+4)return;if(t==='pan')return;const i=TOOLS.filter(o=>o.id!=='pan').findIndex(o=>o.id===t),pg=Math.floor(i/5);
   if(Math.round(nav.scrollLeft/nav.clientWidth)!==pg)nav.scrollTo({left:pg*nav.clientWidth,behavior:'smooth'});}
 $('#tools').onclick=e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t);};
 
@@ -1020,8 +1043,8 @@ svg.addEventListener('pointerdown',e=>{
     if(k==='hp'){snapshot();drag={hp:id,i:+t.dataset.i};return;}
     if(k==='bp'){snapshot();drag={bp:id,i:+t.dataset.i};return;}
     if(k==='wp'){snapshot();drag={wp:id,i:+t.dataset.i};return;}
-    if(k==='w'){sel={k,id};renderEdit();renderProps();return;}
-    if(k==='s'||k==='b'||k==='h'){sel={k,id};renderEdit();renderProps();renderList();if(k==='h'){snapshot();drag={hood:id,sx:p.x,sy:p.y,moved:false};}return;}
+    if(k==='w'){sel={k,id};renderEdit();renderProps();drag={pan:1,sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};return;}
+    if(k==='s'||k==='b'||k==='h'){sel={k,id};renderEdit();renderProps();renderList();drag={pan:1,sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};return;}
     if(k==='img'&&S.img&&!S.img.locked){snapshot();sel={k:'img'};drag={img:1,sx:p.x,sy:p.y,ix:S.img.x,iy:S.img.y};renderProps();return;}
     sel=null;renderEdit();renderProps();renderList();drag={pan:1,sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};
   }
@@ -1112,7 +1135,8 @@ function zoomBy(m){const r=svg.getBoundingClientRect(),cx=r.width/2,cy=r.height/
 const MODES={sat:{t:'Foto',ic:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>'},
   over:{t:'Ambos',ic:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'},
   final:{t:'Mapa',ic:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'}};
-function setMode(m){mode=m;const mb=$('#modeBtn');if(mb){mb.querySelector('svg').innerHTML=MODES[m].ic;mb.querySelector('span').textContent=MODES[m].t;}$('#stage').className=m;if(m==='final')$('#liveMsg').hidden=true;renderImg();renderMap();renderEdit();}
+function setMode(m){mode=m;const mb=$('#modeBtn');if(mb){mb.querySelector('svg').innerHTML=MODES[m].ic;mb.querySelector('span').textContent=MODES[m].t;}
+  const nf=document.getElementById('n4Fundo');if(nf){nf.querySelector('svg').innerHTML=MODES[m].ic;nf.querySelector('span').textContent=MODES[m].t;}$('#stage').className=m;if(m==='final')$('#liveMsg').hidden=true;renderImg();renderMap();renderEdit();}
 $('#modeBtn').onclick=()=>{const nx={sat:'over',over:'final',final:'sat'}[mode];setMode(nx);toast(nx==='sat'?'Vista: só a foto':nx==='over'?'Vista: foto com o mapa':'Vista: só o mapa',null,1400);};
 const LAYERS=[['street','Ruas'],['water','Hidrografia'],['label','Nomes'],['block','Quarteirões'],['num','Numeração'],['hood','Bairros'],['img','Imagem de referência']];
 function renderLayers(){$('#layers').innerHTML=LAYERS.map(([k,n])=>`<label class="layer"><input type="checkbox" data-l="${k}" ${S.layers[k]?'checked':''}>${n}</label>`).join('');}
@@ -1547,6 +1571,10 @@ function setPen(on){penMode=on;document.body.classList.toggle('pen',on);$('#bPen
 $('#bPen').onclick=()=>{setPen(!penMode);toast(penMode?'Modo S Pen: a caneta desenha, o dedo arrasta e dá zoom':'Modo S Pen desligado');};
 try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}catch{}
 $('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
+$('#n4Mover').onclick=()=>{if(draw.length)finishDraw();setTool('pan');};
+$('#n4Desenhar').onclick=()=>setTool(ultimaFerramenta&&ultimaFerramenta!=='pan'?ultimaFerramenta:'select');
+$('#n4Fundo').onclick=()=>$('#modeBtn').click();
+$('#n4Menu').onclick=e=>{e.stopPropagation();document.body.classList.remove('panel');document.body.classList.toggle('menu');};
 $('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.add('panel');};
 // nome do mapa no topo: tocar para renomear
 function mostrarNome(){$('#nomeTx').textContent=S.nome||'Meu mapa';}
@@ -1585,14 +1613,14 @@ try{setTips(localStorage.getItem('editor-cartografico-dicas')!=='off');}catch{se
 $('#bMenu').onclick=e=>{e.stopPropagation();document.body.classList.remove('panel');document.body.classList.toggle('menu');};
 $('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!['bNew','bLive','bTips','bTema','bPen'].includes(b.id))document.body.classList.remove('menu');});
 svg.addEventListener('pointerdown',()=>document.body.classList.remove('menu'),true);
-document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('#menu,#bMenu'))document.body.classList.remove('menu');});
+document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('#menu,#bMenu,#n4Menu'))document.body.classList.remove('menu');});
 const hasContent=()=>!!(S.streets.length||S.hoods.length||S.blocks.length||(S.waters||[]).length||S.img||isLive()||(S.geo?.pts||[]).length);
 function showWelcome(){const c=hasContent();$('#wCont').hidden=!c;const w=$('#wLive');delete w.dataset.c;w.innerHTML=ic('sat')+(c?'Começar um mapa novo da cidade':'Começar o mapa da minha cidade');$('#welcome').hidden=false;}
 const hideWelcome=()=>{$('#welcome').hidden=true;};
 $('#wCont').onclick=hideWelcome;
 $('#wLive').onclick=()=>{const w=$('#wLive');if(hasContent()&&!w.dataset.c){w.dataset.c=1;w.textContent='Toque de novo: o mapa atual será trocado (dá para desfazer)';return;}hideWelcome();startLive();};
 $('#wOpen').onclick=()=>{hideWelcome();$('#fProj').click();};
-$('#wDemo').onclick=()=>{hideWelcome();snapshot();sample();norm();sel=null;draw=[];setMode('over');setTool('select');all();requestAnimationFrame(fit);toast('Este é um mapa de exemplo, inventado.');};
+$('#wDemo').onclick=()=>{hideWelcome();snapshot();sample();norm();sel=null;draw=[];setMode('over');setTool('pan');all();requestAnimationFrame(fit);toast('Este é um mapa de exemplo, inventado.');};
 $('#welcome').addEventListener('click',e=>{if(e.target.id==='welcome'&&hasContent())hideWelcome();});
 function buildHelp(){const T=forMouse,tc=touchUI();
   $('#helpBody').innerHTML=`<h3>1. Comece pelo satélite</h3><p>Abra o <b>${ic('menu')} Menu</b> e toque em <b>${ic('sat')} Satélite ao vivo</b>. Escreva o nome da cidade e toque em <b>Procurar</b>.</p>
@@ -1629,7 +1657,7 @@ async function load(){
     if(!data)data=localStorage.getItem('editor-cartografico');}catch{}
   if(data){try{S={...blank(),...JSON.parse(data)};}catch{}}else S=blank();norm();
   try{if(localStorage.getItem('editor-cartografico-pen'))setPen(true);}catch{}
-  setTool('select');setMode('over');all();requestAnimationFrame(fit);
+  setTool('pan');setMode('over');all();requestAnimationFrame(fit);
   if(!hasContent())showWelcome();
 }
 
