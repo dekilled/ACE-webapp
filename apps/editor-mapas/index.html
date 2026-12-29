@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Editor cartográfico</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238b6cff%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235a3fd6%22/%3E%3C/linearGradient%3E%3C/defs%3E%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22url%28%23g%29%22/%3E%20%20%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.9%22%3E%20%20%20%20%3Cpath%20d%3D%22M70%20330%20C170%20300%20260%20330%20442%20270%22%20stroke-width%3D%2230%22/%3E%20%20%20%20%3Cpath%20d%3D%22M150%2090%20C165%20220%20170%20330%20190%20440%22%20stroke-width%3D%2222%22/%3E%20%20%20%20%3Cpath%20d%3D%22M330%2080%20C320%20200%20330%20320%20350%20440%22%20stroke-width%3D%2222%22/%3E%20%20%3C/g%3E%20%20%3Cpath%20d%3D%22M256%2092c-52%200-92%2040-92%2090%200%2066%2092%20160%2092%20160s92-94%2092-160c0-50-40-90-92-90z%22%20fill%3D%22%23ffd166%22%20stroke%3D%22%233b2d10%22%20stroke-width%3D%2210%22/%3E%20%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22182%22%20r%3D%2234%22%20fill%3D%22%233b2d10%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#14171d">
 <meta name="claude:search" content="Editor cartográfico em SVG para traçar ruas sobre uma imagem de satélite de referência. Clique em pontos para desenhar ruas, suavize curvas, detecte quarteirões automaticamente, delimite bairros com cores e numere quarteirões. Interface escura de aplicativo de desenho vetorial com barra de ferramentas, camadas e propriedades, parecida com um editor GIS simples. Exporta SVG, PNG e projeto editável e salva localmente.">
 <style>
 :root{color-scheme:dark;--bg:#14171d;--panel:#222731;--panel2:#2b313d;--line:#3a4150;--ink:#e8eaf0;--mute:#9aa3b5;--acc:#a98bff;--acc2:#7c5cff;--danger:#ff6b6b;--paper:#f3efe6}
@@ -15,6 +17,14 @@ button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;p
 button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 button.on{background:var(--acc2);border-color:var(--acc);color:#fff}
+.ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-4px}
+header button{display:inline-flex;align-items:center;gap:6px}
+.ib .ic{width:21px;height:21px}
+#menu>button,#menu .grp>button{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;line-height:1.25}
+#menu .grp.ex>button{flex-wrap:wrap}
+#menu button small{flex-basis:100%;margin-left:30px}
+.big{display:flex;align-items:center;gap:12px}.big .ic{width:24px;height:24px}
+.link{display:inline-flex;align-items:center;gap:6px}
 input[type=text],input[type=number],select{background:#161a21;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;font-size:16px}
 input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
 input[type=range]{width:100%;accent-color:var(--acc)}
@@ -170,6 +180,18 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #tools button kbd{display:none}
 }
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+/* ---------- tema claro (melhor no sol) ---------- */
+body.claro{color-scheme:light;--bg:#eef1f5;--panel:#ffffff;--panel2:#f2f4f8;--line:#d3d9e2;--ink:#18202b;--mute:#5d6878;--acc:#6d4ce6;--acc2:#6d4ce6}
+body.claro input[type=text],body.claro input[type=number],body.claro select{background:#fff}
+body.claro #stage{background:#dfe4ea}
+body.claro #hint,body.claro #saveChip,body.claro #liveMsg{background:rgba(255,255,255,.95);color:var(--ink)}
+body.claro #saveChip{color:#15803d}
+body.claro #zoombar button,body.claro #modeBtn,body.claro #actbar{background:rgba(255,255,255,.96);color:var(--ink)}
+body.claro #tipBubble{background:#fff;color:var(--ink)}
+body.claro #loupe{background:#dfe4ea}
+body.claro .card{box-shadow:0 20px 60px rgba(0,0,0,.25)}
+body.claro .ovl{background:rgba(30,40,55,.45)}
+body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:var(--acc)}
 /* map styles */
 .st-case{fill:none;stroke:#23262d;stroke-linecap:butt;stroke-linejoin:round}
 .st{fill:none;stroke-linecap:butt;stroke-linejoin:round;cursor:pointer}
@@ -184,43 +206,44 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
 </head>
 <body>
 <header>
-  <button id="bMenu" title="Menu: abrir, guardar, satélite, enviar" aria-label="Menu"><span>☰</span><span class="lg"> Menu</span></button>
+  <button id="bMenu" title="Menu: abrir, guardar, satélite, enviar" aria-label="Menu"><i data-ic="menu"></i><span class="lg"> Menu</span></button>
   <h1>Editor cartográfico</h1>
   <div id="menu">
     <p class="mh">Meu mapa</p>
     <div class="grp">
-      <button id="bHome">🏠 Início</button>
-      <button id="bHelp2">❓ Como usar</button>
-      <button id="bOpen" title="Abrir um mapa guardado (.json)">📂 Abrir mapa guardado</button>
-      <button id="bProj" title="Baixa uma cópia do mapa para guardar ou levar para outro aparelho">💾 Guardar cópia do mapa</button>
-      <button id="bNew" title="Começar um mapa vazio">✨ Novo mapa</button>
+      <button id="bHome"><i data-ic="home"></i>Início</button>
+      <button id="bHelp2"><i data-ic="help"></i>Como usar</button>
+      <button id="bOpen" title="Abrir um mapa guardado (.json)"><i data-ic="open"></i>Abrir mapa guardado</button>
+      <button id="bProj" title="Baixa uma cópia do mapa para guardar ou levar para outro aparelho"><i data-ic="save"></i>Guardar cópia do mapa</button>
+      <button id="bNew" title="Começar um mapa vazio"><i data-ic="new"></i>Novo mapa</button>
     </div>
     <p class="mh">Fundo do mapa</p>
     <div class="grp">
-      <button id="bLive" title="Foto de satélite ao vivo, com a localização exata de cada ponto">🛰️ Satélite ao vivo</button>
-      <button id="bImg" title="Usar uma foto ou print como fundo">🖼️ Usar foto ou print</button>
+      <button id="bLive" title="Foto de satélite ao vivo, com a localização exata de cada ponto"><i data-ic="sat"></i>Satélite ao vivo</button>
+      <button id="bImg" title="Usar uma foto ou print como fundo"><i data-ic="image"></i>Usar foto ou print</button>
     </div>
     <p class="mh">Enviar ou imprimir</p>
     <div class="grp ex">
-      <button id="bPng">🖨️ Imagem (PNG)<small>Para ver, imprimir ou mandar no WhatsApp</small></button>
-      <button id="bSvg">🦟 SVG<small>Para o app das ovitrampas</small></button>
-      <button id="bKml">🌎 KML<small>Para abrir no Google Earth</small></button>
-      <button id="bGeoJ">🗺️ GeoJSON<small>Para programas de mapa (QGIS)</small></button>
+      <button id="bPng"><i data-ic="print"></i>Imagem (PNG)<small>Para ver, imprimir ou mandar no WhatsApp</small></button>
+      <button id="bSvg"><i data-ic="share"></i>SVG<small>Para o app das ovitrampas</small></button>
+      <button id="bKml"><i data-ic="globe"></i>KML<small>Para abrir no Google Earth</small></button>
+      <button id="bGeoJ"><i data-ic="map"></i>GeoJSON<small>Para programas de mapa (QGIS)</small></button>
     </div>
     <label class="row2 mute" id="frameOpt" title="Os cantos do arquivo exportado ficam iguais aos cantos da foto de fundo"><input type="checkbox" id="exFrame" style="width:20px;height:20px;accent-color:var(--acc)">Recortar no tamanho da foto de fundo</label>
     <p class="mh">Preferências</p>
     <div class="grp">
-      <button id="bTips" title="Mostrar ou esconder as dicas na tela">💡 Dicas: ligadas</button>
-      <button id="bPen" title="S Pen desenha, dedo só navega (P)">✍️ Modo S Pen</button>
+      <button id="bTips" title="Mostrar ou esconder as dicas na tela"><i data-ic="tip"></i><span>Dicas: ligadas</span></button>
+      <button id="bTema" title="Trocar entre tema escuro e claro"><i data-ic="sun"></i><span>Tema claro</span></button>
+      <button id="bPen" title="S Pen desenha, dedo só navega (P)"><i data-ic="pen"></i>Modo S Pen</button>
     </div>
   </div>
   <div class="sep"></div>
   <div class="grp">
-    <button id="bUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶<span class="lg"> Desfazer</span></button>
-    <button id="bRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷<span class="lg"> Refazer</span></button>
+    <button id="bUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><i data-ic="undo"></i><span class="lg"> Desfazer</span></button>
+    <button id="bRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><i data-ic="redo"></i><span class="lg"> Refazer</span></button>
   </div>
 
-  <button id="bHelp" title="Como usar" style="margin-left:auto">❓ Ajuda</button>
+  <button id="bHelp" title="Como usar" style="margin-left:auto"><i data-ic="help"></i>Ajuda</button>
   <button id="bPanel" title="Opções do que está selecionado">Opções</button>
   <input type="file" id="fImg" accept="image/*" hidden>
   <input type="file" id="fProj" accept=".json,application/json" hidden>
@@ -248,7 +271,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
     <div id="hint"><span id="hintTx"></span><button id="hintX" title="Dispensar esta dica" aria-label="Dispensar esta dica">✕</button></div>
     <div id="saveChip">✓ Salvo</div>
     <button id="modeBtn" title="Trocar a vista: Foto, Ambos, Mapa (teclas 1, 2, 3)" data-tip="Toque para trocar a vista: só a foto, foto com o mapa, ou só o mapa"><svg viewBox="0 0 24 24"></svg><span>Ambos</span></button>
-    <div id="liveMsg" hidden><b>🛰️ A foto de satélite não carregou</b><span>Pode ser:<br>• o celular ou computador está sem internet;<br>• o app foi aberto dentro do Claude (abra o arquivo baixado no navegador);<br>• a internet do serviço bloqueia o site das imagens.</span><button id="liveRetry">Tentar de novo</button></div>
+    <div id="liveMsg" hidden><b><i data-ic="sat"></i> A foto de satélite não carregou</b><span>Pode ser:<br>• o celular ou computador está sem internet;<br>• o app foi aberto dentro do Claude (abra o arquivo baixado no navegador);<br>• a internet do serviço bloqueia o site das imagens.</span><button id="liveRetry">Tentar de novo</button></div>
     <div id="attr" style="display:none"></div>
     <div id="loupe"><svg><g id="loupeG"><use href="#world"/></g></svg></div>
     <div id="actbar"><button id="aUndo" title="Remover último ponto">Desfazer ponto</button><button id="aOk" class="ok">Concluir</button><button id="aCancel">Cancelar</button></div>
@@ -286,17 +309,37 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
 <div id="welcome" class="ovl" hidden><div class="card">
   <h2>Olá! 👋</h2>
   <p>Aqui você desenha o mapa da sua cidade: ruas, quarteirões e bairros, com a localização exata de cada ponto.</p>
-  <button id="wCont" class="big">▶️ Continuar meu mapa</button>
-  <button id="wLive" class="big ok">🛰️ Começar o mapa da minha cidade</button>
-  <button id="wOpen" class="big">📂 Abrir um mapa guardado</button>
-  <button id="wDemo" class="big">👀 Ver um exemplo</button>
-  <button id="wHelp" class="link">❓ Como usar</button>
+  <button id="wCont" class="big"><i data-ic="play"></i>Continuar meu mapa</button>
+  <button id="wLive" class="big ok"><i data-ic="sat"></i>Começar o mapa da minha cidade</button>
+  <button id="wOpen" class="big"><i data-ic="open"></i>Abrir um mapa guardado</button>
+  <button id="wDemo" class="big"><i data-ic="eye"></i>Ver um exemplo</button>
+  <button id="wHelp" class="link"><i data-ic="help"></i>Como usar</button>
 </div></div>
 <div id="help" class="ovl" hidden><div class="card wide"><button id="hClose" class="x" aria-label="Fechar">✕</button><h2>Como usar</h2><div id="helpBody"></div><button id="hOk" class="big ok" style="margin-top:12px">Entendi</button></div></div>
 
 <script>
 {
 const $=s=>document.querySelector(s);
+// ícones desenhados (iguais em todo aparelho, ao contrário dos emojis)
+const IC={menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H10v6H4a1 1 0 0 1-1-1z"/>',
+  open:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',save:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  new:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/>',
+  sat:'<path d="M13 7l4-4 4 4-4 4z"/><path d="M7 13l-4 4 4 4 4-4z"/><path d="M10 10l4 4"/><path d="M8 10l2-2 6 6-2 2z"/><path d="M16 19a3 3 0 0 0 3-3"/>',
+  image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><path d="M6 14h12v7H6z"/>',
+  share:'<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',tip:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  pen:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
+  swap:'<path d="M7 7h13l-4-4M17 17H4l4 4"/>',star:'<path d="M12 3l2.8 5.6 6.2.9-4.5 4.4 1.1 6.1L12 17.1 6.4 20l1.1-6.1L3 9.5l6.2-.9z"/>',
+  cut:'<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 18M8 15.5L20 6"/>',crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/>',
+  detect:'<path d="M4 4h4M10 4h4M16 4h4v4M20 10v4M20 16v4h-4M14 20h-4M8 20H4v-4M4 14v-4M4 8V4"/>',hash:'<path d="M9 4L7 20M17 4l-2 16M4 9h17M3 15h17"/>',
+  cross:'<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3"/>',box:'<path d="M21 8l-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',pin:'<path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  play:'<path d="M7 4l13 8-13 8z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]||''}</svg>`;
+document.querySelectorAll('i[data-ic]').forEach(e=>{e.outerHTML=ic(e.dataset.ic);});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TYPES={
   rua:{n:'Rua',w:8,color:'#ffffff'},
@@ -564,20 +607,20 @@ const kmDe=(a,b)=>{const R=6371,dl=(b.lat-a.lat)*Math.PI/180,dn=(b.lon-a.lon)*Ma
 const DETALHE={17:'Boa (ruas e quarteirões)',18:'Ótima (casas)',19:'Máxima (quintais)'};
 let detalhe=18;
 function areaProps(){
-  if(dl)return `<div class="row"><b>⬇️ Guardando a área…</b><progress id="dlBar" max="${dl.total}" value="${dl.done}" style="width:100%"></progress><span id="dlTxt" class="mute">${dl.done} de ${dl.total} fotos</span></div><div class="acts"><button class="ib danger" id="aCancel2" data-tip="Parar de baixar (o que já foi guardado continua)">✕<span>Parar</span></button></div>`;
-  let h=`<p class="mute" style="margin:16px 0 4px"><b style="color:var(--ink)">📦 Usar sem internet</b></p>`;
+  if(dl)return `<div class="row"><b>${ic('download')} Guardando a área…</b><progress id="dlBar" max="${dl.total}" value="${dl.done}" style="width:100%"></progress><span id="dlTxt" class="mute">${dl.done} de ${dl.total} fotos</span></div><div class="acts"><button class="ib danger" id="aCancel2" data-tip="Parar de baixar (o que já foi guardado continua)">✕<span>Parar</span></button></div>`;
+  let h=`<p class="mute" style="margin:16px 0 4px"><b style="color:var(--ink)">${ic('box')} Usar sem internet</b></p>`;
   if(areaRect){const r=normRect(areaRect),c=cantosDaArea(r),w=kmDe(c.no,c.ne),hh=kmDe(c.no,c.so),n=tilesDaArea(r,Math.max(10,detalhe-6),detalhe).filter(([z,i,j])=>!tileKeys.has(z+'/'+i+'/'+j)).length;
     const fmt=p=>`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`;
     h+=`<p class="mute tip" style="margin:0 0 6px">Área de ${w.toFixed(2).replace('.',',')} × ${hh.toFixed(2).replace('.',',')} km. Cantos:</p>
       <p class="mute" style="font-family:ui-monospace,monospace;font-size:12px;margin:0 0 8px">NO ${fmt(c.no)}<br>NE ${fmt(c.ne)}<br>SE ${fmt(c.se)}<br>SO ${fmt(c.so)}</p>`+
       field('Detalhe das fotos',`<select id="aDet">${Object.entries(DETALHE).map(([z,t])=>`<option value="${z}" ${+z===detalhe?'selected':''}>${t}</option>`).join('')}</select>`)+
       `<p class="mute">${n} foto(s) para baixar, uns ${Math.max(1,Math.round(n*0.022))} MB.${n>8000?' <b style="color:var(--danger)">Área grande demais: diminua o retângulo ou o detalhe.</b>':''}</p>
-      <div class="acts"><button class="ib" id="aBaixar" ${n>8000?'disabled':''} data-tip="Baixar e guardar as fotos desta área neste aparelho">⬇️<span>Guardar área</span></button><button class="ib" id="aRefazer" data-tip="Marcar outro retângulo">✂️<span>Refazer</span></button><button class="ib danger" id="aDescartar" data-tip="Desistir deste retângulo">✕<span>Cancelar</span></button></div>`;
+      <div class="acts"><button class="ib" id="aBaixar" ${n>8000?'disabled':''} data-tip="Baixar e guardar as fotos desta área neste aparelho">${ic('download')}<span>Guardar área</span></button><button class="ib" id="aRefazer" data-tip="Marcar outro retângulo">${ic('crop')}<span>Refazer</span></button><button class="ib danger" id="aDescartar" data-tip="Desistir deste retângulo">✕<span>Cancelar</span></button></div>`;
   }else{
     h+=`<p class="mute tip" style="margin:0 0 6px">Marque um retângulo em volta da cidade. As fotos dessa área ficam guardadas neste aparelho, e o mapa funciona sem internet.</p>`;
-    if(offArea)h+=`<p class="mute">✅ Área guardada em ${new Date(offArea.data).toLocaleDateString('pt-BR')}: ${offArea.fotos} fotos, uns ${Math.max(1,Math.round(offArea.bytes/1e6))} MB.</p>`;
-    h+=`<div class="acts"><button class="ib" id="aMarcar" data-tip="Arraste um retângulo no mapa em volta da área">✂️<span>${offArea?'Nova área':'Marcar área'}</span></button>`+
-      (offArea?`<button class="ib" id="aImagem" data-tip="Baixar a imagem da área guardada e um arquivo com as coordenadas dos 4 cantos">🖼️<span>Imagem + cantos</span></button><button class="ib danger" id="aApagar" data-tip="Apagar as fotos guardadas deste aparelho">🗑<span>Apagar</span></button>`:'')+`</div>`;
+    if(offArea)h+=`<p class="mute">${ic('check')} Área guardada em ${new Date(offArea.data).toLocaleDateString('pt-BR')}: ${offArea.fotos} fotos, uns ${Math.max(1,Math.round(offArea.bytes/1e6))} MB.</p>`;
+    h+=`<div class="acts"><button class="ib" id="aMarcar" data-tip="Arraste um retângulo no mapa em volta da área">${ic('crop')}<span>${offArea?'Nova área':'Marcar área'}</span></button>`+
+      (offArea?`<button class="ib" id="aImagem" data-tip="Baixar a imagem da área guardada e um arquivo com as coordenadas dos 4 cantos">${ic('image')}<span>Imagem + cantos</span></button><button class="ib danger" id="aApagar" data-tip="Apagar as fotos guardadas deste aparelho">${ic('trash')}<span>Apagar</span></button>`:'')+`</div>`;
   }
   return h;}
 function updDl(){const b=$('#dlBar'),t=$('#dlTxt');if(b){b.value=dl.done;b.max=dl.total;}if(t)t.textContent=`${dl.done} de ${dl.total} fotos${dl.fail?` (${dl.fail} falharam)`:''}`;}
@@ -611,10 +654,10 @@ async function imagemDaArea(){if(!offArea)return;const L=S.live,r=offArea.rect;l
 async function apagarArea(){if(!tilesOk())return;const tx=db.transaction(['tiles','p'],'readwrite');tx.objectStore('tiles').clear();tx.objectStore('p').delete('areaOffline');
   await new Promise(r=>{tx.oncomplete=r;tx.onerror=r;});tileKeys.clear();tileURLs.forEach(u=>URL.revokeObjectURL(u));tileURLs.clear();offArea=null;renderProps();toast('Fotos guardadas apagadas deste aparelho.');}
 function liveProps(){const L=S.live,on=isLive();
-  return `<p class="mute" style="margin-top:0"><b style="color:var(--ink)">🛰️ Satélite ao vivo</b></p>
+  return `<p class="mute" style="margin-top:0"><b style="color:var(--ink)">${ic('sat')} Satélite ao vivo</b></p>
   <p class="mute" style="margin-top:-4px">${on?'Tudo o que você desenhar já sai com a localização exata.':'Primeiro, ache a sua cidade:'}</p>`+
   field('Procurar cidade, bairro ou rua',`<div class="row2"><input type="text" id="lQ" placeholder="Ex.: Botumirim, MG" spellcheck="false" autocomplete="off" enterkeyhint="search" style="flex:1"><button id="lQB" class="${on?'':'ok'}">Procurar</button></div>`)+
-  `<div id="lRes"></div><div class="row2" style="margin-bottom:8px"><button id="lGeo">📍 Usar minha localização</button></div>
+  `<div id="lRes"></div><div class="row2" style="margin-bottom:8px"><button id="lGeo">${ic('pin')} Usar minha localização</button></div>
   <details><summary>Ir por coordenada (latitude, longitude)</summary>`+field('Cole a coordenada',`<div class="row2"><input type="text" id="lGo" placeholder="-16.858, -43.009" spellcheck="false" autocomplete="off" style="font-family:ui-monospace,monospace;flex:1"><button id="lGoB">Ir</button></div>`)+`</details>
   <details><summary>Mais ajustes do satélite</summary>`+
   field(`Transparência da foto: <b id="lOv">${Math.round((L.op??1)*100)}%</b>`,`<input type="range" id="lO" min="0" max="1" step=".05" value="${L.op??1}">`)+
@@ -837,7 +880,7 @@ function isEnd(id){return S.streets.some(s=>s.nodes[0]===id||s.nodes[s.nodes.len
 /* ---------- ferramentas ---------- */
 let hintT=null;
 let hiddenTips=[];try{hiddenTips=JSON.parse(localStorage.getItem('editor-cartografico-dicas-ocultas')||'[]');}catch{}
-function setTips(on){document.body.classList.toggle('semdicas',!on);const b=document.getElementById('bTips');if(b)b.textContent='💡 Dicas: '+(on?'ligadas':'desligadas');
+function setTips(on){document.body.classList.toggle('semdicas',!on);const b=document.getElementById('bTips');if(b)b.innerHTML=ic('tip')+'<span>Dicas: '+(on?'ligadas':'desligadas')+'</span>';
   try{localStorage.setItem('editor-cartografico-dicas',on?'':'off');}catch{}}
 const TOOLS=[
  {id:'select',k:'V',name:'Selecionar / mover',ic:'<path d="M5 3l14 8-6 1.5L10 19z"/>',lb:'Editar',hd:'Toque numa rua, quarteirão ou bairro para mudar nome, número ou cor. Arraste as bolinhas para ajustar.',hint:'Toque numa rua, quarteirão ou bairro para mudar o nome, o número ou a cor (em Opções). Arraste as bolinhas para ajustar. Arraste o fundo para mover o mapa.'},
@@ -1080,26 +1123,26 @@ function renderProps(){
       colorField('pColor',s.color,STREET_COLORS)+`<div class="row2" style="margin-bottom:10px"><label class="row2 mute"><input type="checkbox" id="pSmooth" ${s.smooth?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Curva suave</label></div>`+
       field(`Largura: <b id="pWv">${s.w}</b> px`,`<input type="range" id="pW" min="2" max="30" value="${s.w}">`)+
       `<p class="mute tip">A curva passa exatamente pelos pontos, então os cruzamentos não saem do lugar.</p>
-       <div class="acts"><button class="ib" id="pRev" data-tip="Inverter o sentido da rua">⇄<span>Inverter</span></button><button class="ib" id="pDef" data-tip="Usar o tipo, a cor e a largura desta rua nas próximas">★<span>Padrão</span></button><button class="ib danger" id="pDel" data-tip="Apagar esta rua (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
+       <div class="acts"><button class="ib" id="pRev" data-tip="Inverter o sentido da rua">${ic('swap')}<span>Inverter</span></button><button class="ib" id="pDef" data-tip="Usar o tipo, a cor e a largura desta rua nas próximas">${ic('star')}<span>Padrão</span></button><button class="ib danger" id="pDel" data-tip="Apagar esta rua (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
   }else if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(!b){sel=null;return renderProps();}const ho=hoodOf(centroid(b.pts));
     h=field('Número do quarteirão',`<input type="text" id="pNum" value="${esc(b.num??'')}" inputmode="numeric">`)+
-      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · desenhado à mão: arraste os pontos para ajustar":""}</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este quarteirão (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
+      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · desenhado à mão: arraste os pontos para ajustar":""}</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este quarteirão (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
   }else if(sel?.k==='w'){const w=(S.waters||[]).find(x=>x.id===sel.id);if(!w){sel=null;return renderProps();}
     h=field('Nome',`<input type="text" id="pName" value="${esc(w.name)}" placeholder="Ex.: Córrego do Cedro">`)+waterChips(w.kind)+
       field(`Largura: <b id="pWwv">${w.w}</b> px`,`<input type="range" id="pWw" min="1" max="40" value="${w.w}">`)+
-      colorField('pColor',w.color,WATER_COLORS)+`<p class="mute tip">Arraste os pontos para ajustar o traçado.</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este córrego (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
+      colorField('pColor',w.color,WATER_COLORS)+`<p class="mute tip">Arraste os pontos para ajustar o traçado.</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este córrego (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
   }else if(tool==='water'){const D=S.def.water||{kind:'corrego',w:4};
     h=`<p class="mute" style="margin-top:0">Tipo do próximo traçado</p>${waterChips(D.kind)}`+field(`Largura: <b id="dWwv">${D.w}</b> px`,`<input type="range" id="dWw" min="1" max="40" value="${D.w}">`);
   }else if(sel?.k==='h'){const o=S.hoods.find(x=>x.id===sel.id);if(!o){sel=null;return renderProps();}
     h=field('Nome do bairro',`<input type="text" id="pName" value="${esc(o.name)}">`)+
       colorField('pColor',o.color,HOOD_COLORS)+`<p class="mute tip">Arraste a área para mover, ou os vértices para ajustar.</p>
-       <div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este bairro (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
+       <div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este bairro (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
   }else if(sel?.k==='n'){const n=S.nodes[sel.id];if(!n){sel=null;return renderProps();}const ss=S.streets.filter(s=>s.nodes.includes(sel.id));
     const jm=(S.joins&&S.joins[sel.id])||'auto';
     h=`<p class="mute" style="margin-top:0">Ponto ${ss.length>1?'de encontro':''} em ${ss.map(s=>esc(s.name||'via sem nome')).join(', ')}.</p>`+
       (ss.length>1?`<p class="mute" style="margin-bottom:0">Conexão neste ponto</p><div id="joins" class="seg">${Object.entries(JOINS).map(([k,v])=>`<button data-jm="${k}" class="${jm===k?'on':''}" title="${JOIN_TIP[k]}" data-tip="${JOIN_TIP[k]}">${JOIN_IC[k]}${v}</button>`).join('')}</div>`:'')+
-      `<div class="acts">`+(S.streets.some(x=>{const i=x.nodes.indexOf(sel.id);return i>0&&i<x.nodes.length-1;})?`<button class="ib" id="pSplit" data-tip="Dividir a rua aqui em dois trechos, para mudar tipo ou largura a partir deste ponto">✂<span>Dividir</span></button>`:'')+
-      `<button class="ib danger" id="pDel" data-tip="Apagar este ponto (dá para desfazer)">🗑<span>Apagar</span></button></div>`;
+      `<div class="acts">`+(S.streets.some(x=>{const i=x.nodes.indexOf(sel.id);return i>0&&i<x.nodes.length-1;})?`<button class="ib" id="pSplit" data-tip="Dividir a rua aqui em dois trechos, para mudar tipo ou largura a partir deste ponto">${ic('cut')}<span>Dividir</span></button>`:'')+
+      `<button class="ib danger" id="pDel" data-tip="Apagar este ponto (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
   }else if(S.live&&(sel?.k==='img'||tool==='select'&&!sel||!isLive())){h=liveProps();}
   else if(sel?.k==='img'||tool==='select'&&S.img&&!sel){h=imgProps();}
   else if(tool==='street'){
@@ -1107,13 +1150,13 @@ function renderProps(){
       field(`Largura: <b id="dWv">${S.def.w}</b> px`,`<input type="range" id="dW" min="2" max="30" value="${S.def.w}">`)+
       field(`Raio do snap: <b id="dRv">${S.def.snapR||12}</b> px`,`<input type="range" id="dR" min="4" max="30" value="${S.def.snapR||12}">`)+
       `<div class="row2" style="margin-bottom:8px"><label class="row2 mute"><input type="checkbox" id="dAutoX" ${autoX()?'checked':''} style="width:18px;height:18px;accent-color:var(--acc)">Cruzamentos automáticos</label></div>
-       <div class="acts"><button class="ib" id="bCrossAll" title="Cria um ponto em cada lugar onde duas vias se cruzam sem estar ligadas" data-tip="Criar um ponto em cada lugar onde duas ruas se cruzam sem estar ligadas">✚<span>Cruzamentos</span></button></div>`;
+       <div class="acts"><button class="ib" id="bCrossAll" title="Cria um ponto em cada lugar onde duas vias se cruzam sem estar ligadas" data-tip="Criar um ponto em cada lugar onde duas ruas se cruzam sem estar ligadas">${ic('cross')}<span>Cruzamentos</span></button></div>`;
   }else if(tool==='number'){
-    h=field('Próximo número',`<input type="number" id="pNext" value="${S.nextNum}" min="1">`)+`<div class="acts"><button class="ib" id="bAuto" data-tip="Numerar todos os quarteirões em sequência">#<span>Numerar todos</span></button></div>`;
+    h=field('Próximo número',`<input type="number" id="pNext" value="${S.nextNum}" min="1">`)+`<div class="acts"><button class="ib" id="bAuto" data-tip="Numerar todos os quarteirões em sequência">${ic('hash')}<span>Numerar todos</span></button></div>`;
   }
-  const fundo=S.live&&isLive()&&sel?.k!=='img'&&!(tool==='select'&&!sel)?'<button class="ib" id="bImgP" data-tip="Ajustes do satélite ao vivo">🛰️<span>Satélite</span></button>':
-    S.img&&sel?.k!=='img'&&!(tool==='select'&&!sel)?'<button class="ib" id="bImgP" data-tip="Ajustes da foto de fundo">🖼️<span>Foto</span></button>':'';
-  h+=`<p class="mute" style="margin:16px 0 0">Mapa todo</p><div class="acts" style="margin-top:4px"><button class="ib" id="bDetect" title="Detectar quarteirões (B)" data-tip="Detectar os quarteirões fechados por ruas (tecla B)">⬚<span>Detectar</span></button>${tool!=='number'?'<button class="ib" id="bAuto" data-tip="Numerar todos os quarteirões em sequência">#<span>Numerar</span></button>':''}${fundo}</div>`;
+  const fundo=S.live&&isLive()&&sel?.k!=='img'&&!(tool==='select'&&!sel)?'<button class="ib" id="bImgP" data-tip="Ajustes do satélite ao vivo">'+ic('sat')+'<span>Satélite</span></button>':
+    S.img&&sel?.k!=='img'&&!(tool==='select'&&!sel)?'<button class="ib" id="bImgP" data-tip="Ajustes da foto de fundo">'+ic('image')+'<span>Foto</span></button>':'';
+  h+=`<p class="mute" style="margin:16px 0 0">Mapa todo</p><div class="acts" style="margin-top:4px"><button class="ib" id="bDetect" title="Detectar quarteirões (B)" data-tip="Detectar os quarteirões fechados por ruas (tecla B)">${ic('detect')}<span>Detectar</span></button>${tool!=='number'?'<button class="ib" id="bAuto" data-tip="Numerar todos os quarteirões em sequência">'+ic('hash')+'<span>Numerar</span></button>':''}${fundo}</div>`;
   el.innerHTML=h;
 }
 function imgProps(){const im=S.img;if(!im)return '<p class="mute">Nenhuma imagem importada.</p>';
@@ -1403,8 +1446,8 @@ $('#stage').addEventListener('drop',e=>{e.preventDefault();const file=e.dataTran
 $('#bOpen').onclick=()=>$('#fProj').click();
 $('#fProj').onchange=e=>{const file=e.target.files[0];if(file)openProject(file);e.target.value='';};
 function openProject(file){file.text().then(t=>{try{const o=JSON.parse(t);if(!o.nodes||!o.streets)throw 0;snapshot();S={...blank(),...o};norm();sel=null;draw=[];all();fit();save();toast('Projeto aberto');}catch{toast('Arquivo de projeto inválido');}});}
-$('#bNew').onclick=()=>{if(S.streets.length||S.img){if(!$('#bNew').dataset.c){$('#bNew').dataset.c=1;$('#bNew').textContent='Toque de novo para confirmar';setTimeout(()=>{delete $('#bNew').dataset.c;$('#bNew').textContent='✨ Novo mapa';},3000);return;}}
-  delete $('#bNew').dataset.c;$('#bNew').textContent='✨ Novo mapa';document.body.classList.remove('menu');snapshot();S=blank();sel=null;draw=[];view={x:0,y:0,k:1};setView();all();save();toast('Mapa novo começado.',{label:'Desfazer',fn:undo});};
+$('#bNew').onclick=()=>{if(S.streets.length||S.img){if(!$('#bNew').dataset.c){$('#bNew').dataset.c=1;$('#bNew').textContent='Toque de novo para confirmar';setTimeout(()=>{delete $('#bNew').dataset.c;$('#bNew').innerHTML=ic('new')+'Novo mapa';},3000);return;}}
+  delete $('#bNew').dataset.c;$('#bNew').innerHTML=ic('new')+'Novo mapa';document.body.classList.remove('menu');snapshot();S=blank();sel=null;draw=[];view={x:0,y:0,k:1};setView();all();save();toast('Mapa novo começado.',{label:'Desfazer',fn:undo});};
 
 function exportSVG(){
   const pts=bounds().filter(Boolean);if(!Object.keys(S.nodes).length&&!(S.waters||[]).length){toast('Nada para exportar ainda');return null;}
@@ -1450,8 +1493,8 @@ $('#bPng').onclick=()=>{const o=exportSVG();if(!o)return;const sc=o.nat?Math.min
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(o.text);};
 $('#bProj').onclick=()=>{try{localStorage.setItem(BK,Date.now());}catch{}download(`projeto-mapa-${stamp()}.json`,new Blob([JSON.stringify(S)],{type:'application/json'}));}
 $('#bLive').onclick=()=>{if(isLive()){sel={k:'img'};setTool('select');document.body.classList.remove('menu');document.body.classList.add('panel');return;}
-  const b=$('#bLive');if((S.streets.length||S.img||S.hoods.length||(S.waters||[]).length)&&!b.dataset.c){b.dataset.c=1;b.textContent='Toque de novo: começa um mapa novo';setTimeout(()=>{delete b.dataset.c;b.textContent='🛰️ Satélite ao vivo';},3000);return;}
-  delete b.dataset.c;b.textContent='🛰️ Satélite ao vivo';document.body.classList.remove('menu');startLive();};
+  const b=$('#bLive');if((S.streets.length||S.img||S.hoods.length||(S.waters||[]).length)&&!b.dataset.c){b.dataset.c=1;b.textContent='Toque de novo: começa um mapa novo';setTimeout(()=>{delete b.dataset.c;b.innerHTML=ic('sat')+'Satélite ao vivo';},3000);return;}
+  delete b.dataset.c;b.innerHTML=ic('sat')+'Satélite ao vivo';document.body.classList.remove('menu');startLive();};
 $('#liveRetry').onclick=()=>{$('#liveMsg').hidden=true;tileOk=0;tileBad=0;const g=$('#gImg');delete g.dataset.live;tileEls.clear();g.innerHTML='';renderTiles();clearTimeout(liveT);liveT=setTimeout(()=>{if(isLive()&&!tileOk)$('#liveMsg').hidden=false;},9000);};
 $('#bGeoJ').onclick=exportGeoJSON;$('#bKml').onclick=exportKML;
 $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
@@ -1468,6 +1511,10 @@ try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}c
 $('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
 $('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.toggle('panel');};
 $('#sideClose').onclick=()=>document.body.classList.remove('panel');
+function setTema(claro){document.body.classList.toggle('claro',claro);const b=$('#bTema');if(b)b.innerHTML=ic(claro?'moon':'sun')+'<span>'+(claro?'Tema escuro':'Tema claro')+'</span>';
+  try{localStorage.setItem('editor-cartografico-tema',claro?'claro':'');}catch{}}
+$('#bTema').onclick=()=>setTema(!document.body.classList.contains('claro'));
+try{setTema(localStorage.getItem('editor-cartografico-tema')==='claro');}catch{}
 $('#hintX').onclick=()=>{if(!hiddenTips.includes(tool))hiddenTips.push(tool);try{localStorage.setItem('editor-cartografico-dicas-ocultas',JSON.stringify(hiddenTips));}catch{}
   $('#hint').hidden=true;toast('Dica escondida. Para ver de novo, segure o botão da ferramenta.',null,3500);};
 $('#bTips').onclick=()=>{const on=document.body.classList.contains('semdicas');setTips(on);if(on){hiddenTips=[];try{localStorage.removeItem('editor-cartografico-dicas-ocultas');}catch{}$('#hint').hidden=false;}
@@ -1489,7 +1536,7 @@ $('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(b&
 svg.addEventListener('pointerdown',()=>document.body.classList.remove('menu'),true);
 document.addEventListener('click',e=>{if(document.body.classList.contains('menu')&&!e.target.closest('#menu,#bMenu'))document.body.classList.remove('menu');});
 const hasContent=()=>!!(S.streets.length||S.hoods.length||S.blocks.length||(S.waters||[]).length||S.img||isLive()||(S.geo?.pts||[]).length);
-function showWelcome(){const c=hasContent();$('#wCont').hidden=!c;const w=$('#wLive');delete w.dataset.c;w.textContent=c?'🛰️ Começar um mapa novo da cidade':'🛰️ Começar o mapa da minha cidade';$('#welcome').hidden=false;}
+function showWelcome(){const c=hasContent();$('#wCont').hidden=!c;const w=$('#wLive');delete w.dataset.c;w.innerHTML=ic('sat')+(c?'Começar um mapa novo da cidade':'Começar o mapa da minha cidade');$('#welcome').hidden=false;}
 const hideWelcome=()=>{$('#welcome').hidden=true;};
 $('#wCont').onclick=hideWelcome;
 $('#wLive').onclick=()=>{const w=$('#wLive');if(hasContent()&&!w.dataset.c){w.dataset.c=1;w.textContent='Toque de novo: o mapa atual será trocado (dá para desfazer)';return;}hideWelcome();startLive();};
@@ -1497,12 +1544,12 @@ $('#wOpen').onclick=()=>{hideWelcome();$('#fProj').click();};
 $('#wDemo').onclick=()=>{hideWelcome();snapshot();sample();norm();sel=null;draw=[];setMode('over');setTool('select');all();requestAnimationFrame(fit);toast('Este é um mapa de exemplo, inventado.');};
 $('#welcome').addEventListener('click',e=>{if(e.target.id==='welcome'&&hasContent())hideWelcome();});
 function buildHelp(){const T=forMouse,tc=touchUI();
-  $('#helpBody').innerHTML=`<h3>1. Comece pelo satélite</h3><p>Abra o <b>☰ Menu</b> e toque em <b>🛰️ Satélite ao vivo</b>. Escreva o nome da cidade e toque em <b>Procurar</b>.</p>
+  $('#helpBody').innerHTML=`<h3>1. Comece pelo satélite</h3><p>Abra o <b>${ic('menu')} Menu</b> e toque em <b>${ic('sat')} Satélite ao vivo</b>. Escreva o nome da cidade e toque em <b>Procurar</b>.</p>
   <h3>2. Desenhe com as ferramentas</h3><p class="mute" style="color:var(--mute)">Ficam ${tc&&innerWidth<=700?'na barra de baixo':'na barra da esquerda'}.</p>${TOOLS.map(t=>`<div class="htool"><svg viewBox="0 0 24 24">${t.ic}</svg><div><b>${t.lb}</b>: ${esc(T(t.hd))}</div></div>`).join('')}
   <h3>3. Mover e aproximar</h3><p>${tc?'Arraste com um dedo para mover. Abra e feche dois dedos para aproximar e afastar.':'Arraste o fundo para mover. Use a rodinha do mouse para aproximar e afastar.'} Os botões <b>+</b> e <b>−</b> também funcionam.</p>
-  <h3>4. Errou?</h3><p>Toque em <b>↶</b> (Desfazer), lá em cima, quantas vezes quiser.</p>
+  <h3>4. Errou?</h3><p>Toque em <b>${ic('undo')}</b> (Desfazer), lá em cima, quantas vezes quiser.</p>
   <h3>5. Mudar nome, número ou cor</h3><p>Use <b>Editar</b>, toque na rua, quarteirão ou bairro, e depois em <b>Opções</b>${tc&&innerWidth<=700?'':' (painel da direita)'}.</p>
-  <h3>6. Guardar o mapa</h3><p>O app guarda sozinho neste aparelho: veja o <b>✓ Salvo</b> no canto do mapa. Para não perder, ou levar para outro aparelho: <b>☰ Menu → 💾 Guardar cópia do mapa</b>. Para abrir de novo: <b>☰ Menu → 📂 Abrir mapa guardado</b>.</p>
+  <h3>6. Guardar o mapa</h3><p>O app guarda sozinho neste aparelho: veja o <b>✓ Salvo</b> no canto do mapa. Para não perder, ou levar para outro aparelho: <b>${ic('menu')} Menu → ${ic('save')} Guardar cópia do mapa</b>. Para abrir de novo: <b>${ic('menu')} Menu → ${ic('open')} Abrir mapa guardado</b>.</p>
   <h3>7. Mandar para outros apps</h3><p><b>Imagem (PNG)</b> para ver, imprimir ou mandar no WhatsApp. <b>SVG</b> para o app das ovitrampas. <b>KML</b> para abrir no Google Earth.</p>`;}
 const showHelp=()=>{buildHelp();$('#welcome').hidden=true;$('#help').hidden=false;document.body.classList.remove('menu');};
 const hideHelp=()=>{$('#help').hidden=true;if(!hasContent())showWelcome();};
@@ -1524,7 +1571,7 @@ function save(manual){
 let backupAsked=false;const BK='editor-cartografico-copia';
 function mark(manual){const d=new Date();$('#saveChip').textContent='✓ Salvo '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   let last=0;try{last=+localStorage.getItem(BK)||0;}catch{}
-  if(!backupAsked&&S.streets.length>=3&&Date.now()-last>2*3600e3){backupAsked=true;setTimeout(()=>toast('Dica: guarde uma cópia do mapa no aparelho, para não perder nada.',{label:'Guardar cópia',fn:()=>$('#bProj').click()},10000),1500);}$('#fSave').textContent=`Salvo localmente às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;if(manual)toast('Projeto salvo neste navegador');}
+  if(!backupAsked&&!S.demo&&S.streets.length>=3&&Date.now()-last>2*3600e3){backupAsked=true;setTimeout(()=>toast('Dica: guarde uma cópia do mapa no aparelho, para não perder nada.',{label:'Guardar cópia',fn:()=>$('#bProj').click()},10000),1500);}$('#fSave').textContent=`Salvo localmente às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;if(manual)toast('Projeto salvo neste navegador');}
 async function load(){
   db=await openDB();await loadOffline();let data=null;
   try{if(db)data=await new Promise(r=>{const q=db.transaction('p').objectStore('p').get('atual');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});
@@ -1537,7 +1584,7 @@ async function load(){
 
 /* ---------- exemplo inicial ---------- */
 function sample(){
-  const s=blank();
+  const s=blank();s.demo=true;
   // imagem de referência de exemplo gerada (lotes vistos de cima)
   const W=900,H=620;let r='';const rnd=(i)=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
   for(let i=0;i<220;i++){const x=rnd(i)*W,y=rnd(i+500)*H,w=24+rnd(i+900)*36,h=20+rnd(i+1300)*30,c=['#6b6a52','#5d6248','#7b7458','#8a7a62','#6e5c4a'][i%5];
