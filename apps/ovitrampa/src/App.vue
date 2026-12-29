@@ -67,7 +67,17 @@ function novaPronta(id: string) { novoPonto.value = null; abrir('ficha', id); }
 
 // ---- grade de 400 m (uma armadilha por quadrado) ----
 const verGrade = ref(localStorage.getItem('ovitrampa-grade') === '1');
-function alternarGrade() { verGrade.value = !verGrade.value; try { localStorage.setItem('ovitrampa-grade', verGrade.value ? '1' : ''); } catch { /* sem armazenamento */ } }
+function alternarGrade() {
+  verGrade.value = !verGrade.value; try { localStorage.setItem('ovitrampa-grade', verGrade.value ? '1' : ''); } catch { /* sem armazenamento */ }
+  if (verGrade.value && loja.mapa && !grade.value) {
+    aviso.value = !loja.mapa.georreferencia ? 'Este mapa não tem a localização (coordenadas): exporte de novo pelo Satélite ao vivo do editor.'
+      : 'O mapa não tem quarteirões nem ruas. No editor, detecte os quarteirões e exporte o SVG de novo.';
+    setTimeout(() => (aviso.value = ''), 8000);
+  } else if (verGrade.value && grade.value?.pelasRuas) {
+    aviso.value = 'Grade feita pelas ruas: o mapa ainda não tem quarteirões. No editor, use "Detectar" e exporte de novo para uma grade mais certa.';
+    setTimeout(() => (aviso.value = ''), 8000);
+  }
+}
 const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.mapa, loja.ovitrampas.filter((o) => o.ativa)) : null));
 function sugestaoEscolhida(lat: number, lng: number) { escolhendo.value = true; pontoEscolhido(lat, lng); }
 

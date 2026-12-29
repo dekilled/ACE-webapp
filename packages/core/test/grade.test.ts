@@ -43,3 +43,15 @@ describe('grade de 400 m', () => {
     expect(montarGrade(sem, [])).toBeNull();
   });
 });
+
+describe('grade sem quarteirões', () => {
+  it('usa as ruas para saber onde há cidade', () => {
+    const soRuas = { ...mapa, quarteiroes: [] };
+    const g = montarGrade(soRuas, [])!;
+    expect(g.pelasRuas).toBe(true);
+    expect(g.resumo.precisam).toBeGreaterThan(0);
+    const k = g.quadrados.find((x) => x.situacao === 'falta')!;
+    expect(k.sugestao).not.toBeNull();
+    expect(k.sugestao!.quarteirao).toBeNull();
+  });
+});
