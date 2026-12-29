@@ -103,6 +103,7 @@ body.menu #menu{display:flex}
 .mrow{display:flex;align-items:center;gap:14px;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 2px;min-height:52px;font-size:16px;text-align:left;color:var(--ink)}
 .mrow:hover{border-color:var(--line);background:rgba(127,127,127,.06)}
 .mrow>span{flex:1}
+.mrow small{display:block;font-size:13px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 .mrow .ic+.ic,.mrow>svg:last-child:not(:first-child){width:18px;height:18px;color:var(--mute)}
 .mlist .mrow:last-child{border-bottom:0}
 .mrow.accent{color:var(--acc);border-bottom:0;border-top:1px solid var(--line);margin-top:12px}
@@ -116,7 +117,7 @@ body.menu #menu{display:flex}
 .mtile .ic{width:24px;height:24px}
 header{gap:8px}
 .hbtn{min-width:44px;min-height:42px;padding:6px 10px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-#bNome{background:transparent;border:0;font-size:17px;font-weight:600;padding:6px 8px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border-radius:10px}
+#bNome{background:transparent;border:0;margin-left:2px;font-size:17px;font-weight:600;padding:6px 8px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border-radius:10px}
 #bNome:hover{background:rgba(127,127,127,.12)}
 #nomeIn{font-size:17px;font-weight:600;max-width:46vw;padding:6px 8px}
 .fabs{position:absolute;right:12px;bottom:190px;display:flex;flex-direction:column;gap:10px;z-index:3}
@@ -230,7 +231,6 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
 </head>
 <body>
 <header>
-  <button id="bBack" class="hbtn" title="Início" aria-label="Início"><i data-ic="back"></i></button>
   <button id="bNome" title="Toque para dar nome ao mapa"><span id="nomeTx">Meu mapa</span></button>
   <div class="grp" style="margin-left:auto">
     <button id="bUndo" class="hbtn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><i data-ic="undo"></i><span class="lg"> Desfazer</span></button>
@@ -242,6 +242,7 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
     <span class="handle" aria-hidden="true"></span>
     <h2 class="mtitle">Opções do mapa</h2>
     <div class="mlist">
+      <button id="bPanel" class="mrow" title="Nome, tipo e cor do que está selecionado"><i data-ic="gear"></i><span>Ajustes<small id="ajSel"></small></span><i data-ic="chev"></i></button>
       <button id="bHome" class="mrow"><i data-ic="home"></i><span>Início</span><i data-ic="chev"></i></button>
       <button id="bNew" class="mrow" title="Começar um mapa vazio"><i data-ic="new"></i><span>Novo mapa</span><i data-ic="chev"></i></button>
       <button id="bOpen" class="mrow" title="Abrir um mapa salvo (.json)"><i data-ic="open"></i><span>Abrir mapa salvo</span><i data-ic="chev"></i></button>
@@ -298,7 +299,7 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
     <div id="attr" style="display:none"></div>
     <div id="loupe"><svg><g id="loupeG"><use href="#world"/></g></svg></div>
     <div id="actbar"><button id="aUndo" title="Remover último ponto">Desfazer ponto</button><button id="aOk" class="ok">Concluir</button><button id="aCancel">Cancelar</button></div>
-    <div class="fabs"><button id="bLocate" class="fab" title="Ir para onde eu estou (GPS)" data-tip="Mostrar onde você está agora (GPS)" hidden><i data-ic="locate"></i></button><button id="bPanel" class="fab" title="Ajustes do que está selecionado" data-tip="Ajustes: nome, tipo e cor do que está selecionado"><i data-ic="gear"></i><span>Ajustes</span></button></div>
+    <div class="fabs"><button id="bLocate" class="fab" title="Ir para onde eu estou (GPS)" data-tip="Mostrar onde você está agora (GPS)" hidden><i data-ic="locate"></i></button></div>
     <div id="zoombar"><button id="zIn" title="Aproximar (+)">+</button><button id="zOut" title="Afastar (−)">−</button><button id="zFit" title="Enquadrar tudo (0)" style="font-size:14px">⤢</button></div>
   </div>
   <aside id="side">
@@ -1140,7 +1141,7 @@ function setColor(id,c){const el=$('#'+id);if(!el)return;el.value=c;el.dispatchE
 function waterChips(cur){return `<div id="types" style="grid-template-columns:1fr 1fr">${Object.entries(WATER).map(([k,o])=>`<button data-wk="${k}" class="${cur===k?'on':''}"><svg viewBox="0 0 60 20"><path d="M4 12c8-8 14 4 26-2s16 2 26-4" fill="none" stroke="${k==='rio'?'#3a78c2':o.color}" stroke-width="${k==='rio'?10:4}" stroke-linecap="round"/>${k==='rio'?`<path d="M4 12c8-8 14 4 26-2s16 2 26-4" fill="none" stroke="${o.color}" stroke-width="7" stroke-linecap="round"/>`:''}</svg>${o.n}</button>`).join('')}</div>`;}
 function field(lbl,html){return `<div class="row"><label>${lbl}</label>${html}</div>`;}
 let selGroup=[];
-function renderProps(){renderProps0();const t=$('#propsTitle');if(t)t.textContent=tituloProps();$('#bPanel').classList.toggle('on',!!sel&&['s','b','h','w','n'].includes(sel.k));}
+function renderProps(){renderProps0();const t=$('#propsTitle');if(t)t.textContent=tituloProps();const aj=$('#ajSel');if(aj)aj.textContent=tituloProps();}
 function renderProps0(){
   const el=$('#props');let h='';
   if(tool==='geo'||sel?.k==='g'){el.innerHTML=geoProps();updGeoInfo();return;}
@@ -1546,8 +1547,7 @@ function setPen(on){penMode=on;document.body.classList.toggle('pen',on);$('#bPen
 $('#bPen').onclick=()=>{setPen(!penMode);toast(penMode?'Modo S Pen: a caneta desenha, o dedo arrasta e dá zoom':'Modo S Pen desligado');};
 try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}catch{}
 $('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
-$('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.toggle('panel');};
-$('#bBack').onclick=()=>{document.body.classList.remove('menu','panel');showWelcome();};
+$('#bPanel').onclick=()=>{document.body.classList.remove('menu');document.body.classList.add('panel');};
 // nome do mapa no topo: tocar para renomear
 function mostrarNome(){$('#nomeTx').textContent=S.nome||'Meu mapa';}
 $('#bNome').onclick=()=>{const b=$('#bNome');if($('#nomeIn'))return;const inp=document.createElement('input');inp.id='nomeIn';inp.type='text';inp.value=S.nome||'';inp.placeholder='Nome do mapa';inp.maxLength=60;
