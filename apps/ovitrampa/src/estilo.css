@@ -147,3 +147,10 @@ ul.alerta{padding-left:30px}
 .rapido{flex:none;width:92px;border-radius:14px;border:2px solid #2f9e6a;background:#173b2a;color:#9be7b9;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;min-height:58px}
 .rapido span{font-size:22px}
 .cartao-mapa,.mapa-wrap{position:relative}
+.fab.ligado{background:#2d2650;border-color:var(--acento);color:var(--acento)}
+.grade-chip{position:absolute;left:10px;right:80px;top:10px;z-index:5;background:rgba(20,23,29,.92);border:1px solid var(--linha);border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--mudo)}
+.grade-chip b{color:var(--texto)}.grade-chip span{display:flex;align-items:center;gap:6px}
+.grade-chip i{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid}
+.q-ok{border-color:#22c55e;background:#22c55e22}.q-falta{border-color:#f59e0b;background:#f59e0b33}.q-excesso{border-color:#ef4444;background:#ef444433}
+@media(min-width:900px){.grade-chip{right:auto;left:12px;top:56px;max-width:360px}}
+.bola{flex:none;min-width:12px}

@@ -4,7 +4,7 @@
  * Arrastar move, rodinha/dois dedos/botões aproximam. No modo "escolher", um toque marca o local.
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { RAIO_AREA_M, corDe, COR_SEM_DADO } from '@ovitrampa/core';
+import { RAIO_AREA_M, corDe, COR_SEM_DADO, type Grade } from '@ovitrampa/core';
 import { loja, ovosNoCiclo, cicloAtual } from '../dados/loja';
 
 const props = withDefaults(defineProps<{
@@ -15,8 +15,11 @@ const props = withDefaults(defineProps<{
   altura?: string;
   /** Onde a pessoa está (GPS): ponto azul com a precisão. */
   posicao?: { lat: number; lng: number; acc: number } | null;
-}>(), { modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh', posicao: null });
-const emit = defineEmits<{ escolher: [lat: number, lng: number]; abrir: [id: string] }>();
+  /** Grade de distribuição (quadrados de 400 m). */
+  grade?: Grade | null;
+}>(), { grade: null, modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh', posicao: null });
+const emit = defineEmits<{ escolher: [lat: number, lng: number]; abrir: [id: string]; sugestao: [lat: number, lng: number] }>();
+const COR_Q: Record<string, [string, string]> = { falta: ['#f59e0b22', '#f59e0b'], ok: ['#22c55e14', '#22c55e'], excesso: ['#ef444426', '#ef4444'], sem_quarteirao: ['none', '#9ca3af'] };
 
 const caixa = ref<HTMLDivElement | null>(null);
 const svgEl = ref<SVGSVGElement | null>(null);
@@ -59,7 +62,7 @@ function paraMapa(clientX: number, clientY: number) {
 
 // ---- gestos ----
 const toques = new Map<number, { x: number; y: number }>();
-let arrasto: { x: number; y: number; vx: number; vy: number; moveu: boolean; alvo: string | null } | null = null;
+let arrasto: { x: number; y: number; vx: number; vy: number; moveu: boolean; alvo: string | null; sug: string | null } | null = null;
 let pinca: { d: number; w: number; cx: number; cy: number } | null = null;
 
 function baixo(e: PointerEvent) {
@@ -71,7 +74,8 @@ function baixo(e: PointerEvent) {
     pinca = { d: Math.hypot(a.x - b.x, a.y - b.y), w: vb.w, cx: c.x, cy: c.y }; arrasto = null; return;
   }
   const alvo = (e.target as Element).closest?.('[data-ov]')?.getAttribute('data-ov') ?? null;
-  arrasto = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moveu: false, alvo };
+  const sug = (e.target as Element).closest?.('[data-sug]')?.getAttribute('data-sug') ?? null;
+  arrasto = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moveu: false, alvo, sug };
 }
 function move(e: PointerEvent) {
   if (!toques.has(e.pointerId)) return;
@@ -92,6 +96,7 @@ function cima(e: PointerEvent) {
   if (!arrasto) return;
   const a = arrasto; arrasto = null;
   if (a.moveu) return;
+  if (a.sug !== null && props.grade) { const q = props.grade.quadrados[+a.sug]; if (q?.sugestao) { emit('sugestao', q.sugestao.latLng.lat, q.sugestao.latLng.lng); return; } }
   if (props.modo === 'escolher' && geo.value) {
     const p = paraMapa(e.clientX, e.clientY), ll = geo.value.paraLatLng(p.x, p.y);
     emit('escolher', ll.lat, ll.lng);
@@ -118,6 +123,19 @@ defineExpose({ enquadrar, centralizar });
       <svg ref="svgEl" class="mapa-svg" :class="{ escolher: modo === 'escolher' }" :viewBox="`${vb.x} ${vb.y} ${vb.w} ${vb.h}`"
            @pointerdown="baixo" @pointermove="move" @pointerup="cima" @pointercancel="cima" @wheel="roda">
         <g v-html="conteudo" />
+        <g v-if="grade">
+          <g v-for="(q, i) in grade.quadrados" :key="'q' + i">
+            <rect :x="q.x0" :y="q.y0" :width="q.x1 - q.x0" :height="q.y1 - q.y0" :fill="COR_Q[q.situacao]![0]" :stroke="COR_Q[q.situacao]![1]"
+                  :stroke-width="(q.situacao === 'sem_quarteirao' ? 1 : 2) * escala" :stroke-dasharray="q.situacao === 'sem_quarteirao' ? `${6 * escala} ${5 * escala}` : undefined" :opacity="q.situacao === 'sem_quarteirao' ? .5 : 1" pointer-events="none" />
+            <text :x="q.x0 + 6 * escala" :y="q.y0 + 15 * escala" :font-size="13 * escala" font-weight="800" :fill="COR_Q[q.situacao]![1]" stroke="#fff" :stroke-width="3 * escala" paint-order="stroke" pointer-events="none">{{ q.nome }}</text>
+          </g>
+          <g v-for="(q, i) in grade.quadrados" :key="'s' + i">
+            <g v-if="q.sugestao" :data-sug="i" style="cursor:pointer">
+              <circle :cx="q.sugestao.xy.x" :cy="q.sugestao.xy.y" :r="14 * escala" fill="#fff8" stroke="#f59e0b" :stroke-width="2.5 * escala" :stroke-dasharray="`${4 * escala} ${3 * escala}`" />
+              <path :d="`M${q.sugestao.xy.x - 7 * escala} ${q.sugestao.xy.y}H${q.sugestao.xy.x + 7 * escala}M${q.sugestao.xy.x} ${q.sugestao.xy.y - 7 * escala}V${q.sugestao.xy.y + 7 * escala}`" stroke="#b45309" :stroke-width="3 * escala" stroke-linecap="round" />
+            </g>
+          </g>
+        </g>
         <g v-if="mostrarAreas">
           <circle v-for="p in pontos" :key="'a' + p.id" :cx="p.x" :cy="p.y" :r="raioArea" fill="none" stroke="#1d4ed8" :stroke-width="1.5 * escala" stroke-dasharray="6 5" opacity=".55" pointer-events="none" />
         </g>

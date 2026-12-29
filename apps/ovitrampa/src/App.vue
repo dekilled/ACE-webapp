@@ -4,7 +4,7 @@
  * (que sobem por cima do mapa) e o ＋ marca uma armadilha nova direto no mapa.
  */
 import { computed, ref } from 'vue';
-import { COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO } from '@ovitrampa/core';
+import { COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, montarGrade, ESPACAMENTO_M } from '@ovitrampa/core';
 import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem } from './dados/loja';
 import { dataBR, hojeISO } from './util';
 import MapaSvg from './componentes/MapaSvg.vue';
@@ -65,6 +65,12 @@ function novaPeloGps() {
 }
 function novaPronta(id: string) { novoPonto.value = null; abrir('ficha', id); }
 
+// ---- grade de 400 m (uma armadilha por quadrado) ----
+const verGrade = ref(localStorage.getItem('ovitrampa-grade') === '1');
+function alternarGrade() { verGrade.value = !verGrade.value; try { localStorage.setItem('ovitrampa-grade', verGrade.value ? '1' : ''); } catch { /* sem armazenamento */ } }
+const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.mapa, loja.ovitrampas.filter((o) => o.ativa)) : null));
+function sugestaoEscolhida(lat: number, lng: number) { escolhendo.value = true; pontoEscolhido(lat, lng); }
+
 // ---- onde eu estou ----
 const minhaPos = ref<{ lat: number; lng: number; acc: number } | null>(null);
 const aviso = ref('');
@@ -104,7 +110,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
   <template v-else>
     <main class="palco">
       <MapaSvg ref="mapa" altura="100%" :modo="escolhendo ? 'escolher' : 'ver'" :marcador="novoPonto" :destaque="alvo" :posicao="minhaPos"
-               @abrir="tocouArmadilha" @escolher="pontoEscolhido">
+               :grade="grade" @abrir="tocouArmadilha" @escolher="pontoEscolhido" @sugestao="sugestaoEscolhida">
         <template #vazio>
           <span class="vazio-mapa"><Ic n="map" /><b>Comece importando o mapa da cidade</b>O mapa vem do Editor cartográfico (Menu → Exportar → SVG).
             <button class="principal" @click.stop="entrada?.click()"><Ic n="upload" /> Importar mapa</button></span>
@@ -116,8 +122,15 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
         <span class="faixa-acoes"><button class="secundario" @click="novaPeloGps"><Ic n="locate" /> Estou no quintal</button><button class="secundario" @click="escolhendo = false">Cancelar</button></span>
       </div>
       <p v-if="aviso || msgMapa" class="nota" role="status">{{ aviso || msgMapa }}</p>
+      <div v-if="grade && !escolhendo && !painel" class="grade-chip">
+        <b>Grade de {{ ESPACAMENTO_M }} m</b>
+        <span><i class="q-ok" />{{ grade.resumo.comArmadilha }} de {{ grade.resumo.precisam }} quadrados com armadilha</span>
+        <span v-if="grade.resumo.faltando"><i class="q-falta" />faltam {{ grade.resumo.faltando }}: toque no <b>＋</b> tracejado</span>
+        <span v-if="grade.resumo.comExcesso"><i class="q-excesso" />{{ grade.resumo.comExcesso }} com armadilha a mais</span>
+      </div>
 
       <div class="fabs">
+        <button v-if="loja.mapa" class="fab" :class="{ ligado: verGrade }" title="Grade de 400 m" aria-label="Mostrar a grade de 400 metros" :aria-pressed="verGrade" @click="alternarGrade"><Ic n="grade" /></button>
         <button v-if="loja.mapa" class="fab" title="Onde estou (GPS)" aria-label="Onde estou" @click="localizar"><Ic n="locate" /></button>
         <button class="fab mais" title="Nova armadilha" aria-label="Nova armadilha" @click="comecarNova"><Ic n="plus" /></button>
       </div>
