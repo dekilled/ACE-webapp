@@ -157,7 +157,7 @@ export function ruaMaisProxima(lat: number, lng: number): string | null {
 
 export function conflitosEspacamento(lat: number, lng: number, ignorarId?: string): (ConflitoEspacamento & { codigo: string })[] {
   const ativas = loja.ovitrampas.filter((o) => o.ativa && o.id !== ignorarId);
-  return verificarEspacamento({ lat, lng }, ativas).map((c) => ({ ...c, codigo: ativas.find((o) => o.id === c.id)?.codigo ?? '' }));
+  return verificarEspacamento({ lat, lng }, ativas, loja.config.espacamentoM || ESPACAMENTO_M).map((c) => ({ ...c, codigo: ativas.find((o) => o.id === c.id)?.codigo ?? '' }));
 }
 
 // ---------- consultas ----------

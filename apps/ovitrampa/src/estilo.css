@@ -170,3 +170,18 @@ ul.alerta{padding-left:30px}
 .gr-resumo i{vertical-align:-1px;margin-right:3px;width:10px!important;height:10px!important}
 .legenda-chip span{flex:none}
 .seg button{font-size:11.5px;padding:6px 2px}
+
+/* marcar o ponto da armadilha: barra embaixo, perto do polegar */
+.faixa{top:auto!important;bottom:calc(var(--barra) + 12px);flex-direction:column;align-items:stretch!important;gap:8px!important;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.faixa-info{display:flex;flex-direction:column;gap:1px}
+.faixa-info b{font-size:15px}.faixa-info small{color:var(--mudo);font-size:12.5px}
+.faixa-info .faixa-alerta{color:#fbbf24;font-weight:700}
+.faixa-gps{align-self:flex-start}
+.faixa-acoes{display:grid!important;grid-template-columns:1fr 1.4fr}
+.faixa-acoes button{min-height:46px}
+@media(min-width:900px){.faixa{left:50%!important;right:auto!important;transform:translateX(-50%);width:min(460px,calc(100% - 40px));bottom:96px}}
+.faixa{padding:10px!important}
+.faixa-linha{display:flex;align-items:center;gap:10px}
+.faixa-linha .faixa-info{flex:1;min-width:0}
+.faixa-gps{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px!important;min-height:0!important;font-size:11px}
+.faixa-acoes button{min-height:44px!important}

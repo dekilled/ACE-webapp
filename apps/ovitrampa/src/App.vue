@@ -5,7 +5,7 @@
  */
 import { computed, ref } from 'vue';
 import { COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, montarGrade, ESPACAMENTO_M } from '@ovitrampa/core';
-import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem } from './dados/loja';
+import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem, sugerirLocal, ruaMaisProxima, conflitosEspacamento } from './dados/loja';
 import { dataBR, hojeISO } from './util';
 import MapaSvg from './componentes/MapaSvg.vue';
 import Gaveta from './componentes/Gaveta.vue';
@@ -54,14 +54,23 @@ function comecarNova() {
   if (!loja.mapa) { novoPonto.value = null; abrir('nova'); return; }
   painel.value = null; escolhendo.value = true; novoPonto.value = null;
 }
+// o toque só posiciona o ponto (com o raio); tocar de novo move. O painel abre em "Concluir".
 function pontoEscolhido(lat: number, lng: number) {
   if (!escolhendo.value) return;
-  escolhendo.value = false; novoPonto.value = { lat, lng }; abrir('nova'); escolhendo.value = false;
+  novoPonto.value = { lat, lng };
 }
+function concluirPonto() { if (!novoPonto.value) return; escolhendo.value = false; abrir('nova'); }
+function cancelarPonto() { escolhendo.value = false; novoPonto.value = null; }
+const infoPonto = computed(() => {
+  const p = novoPonto.value;
+  if (!p) return null;
+  const l = sugerirLocal(p.lat, p.lng), rua = ruaMaisProxima(p.lat, p.lng), perto = conflitosEspacamento(p.lat, p.lng);
+  return { local: l ? `${l.bairro || 'Sem bairro'} · quart. ${l.quarteirao || '?'}` : 'Fora dos quarteirões do mapa', rua, perto };
+});
 function novaPeloGps() {
   if (!navigator.geolocation) { aviso.value = 'Este aparelho não informa a localização. Toque no mapa.'; return; }
   aviso.value = 'Procurando sua localização…';
-  navigator.geolocation.getCurrentPosition((p) => { aviso.value = ''; minhaPos.value = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; pontoEscolhido(p.coords.latitude, p.coords.longitude); },
+  navigator.geolocation.getCurrentPosition((p) => { aviso.value = ''; minhaPos.value = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; pontoEscolhido(p.coords.latitude, p.coords.longitude); mapa.value?.centralizar(p.coords.latitude, p.coords.longitude, 450); },
     (e) => { aviso.value = e.code === 1 ? 'A localização está bloqueada. Toque no mapa.' : 'Não consegui achar sua localização. Toque no mapa.'; }, { enableHighAccuracy: true, timeout: 20000 });
 }
 function novaPronta(id: string) { novoPonto.value = null; abrir('ficha', id); }
@@ -83,7 +92,7 @@ const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.map
 type ModoGrade = 'distribuicao' | 'indice' | 'maior';
 const modoGrade = ref<ModoGrade>((localStorage.getItem('ovitrampa-modo-grade') as ModoGrade) || 'distribuicao');
 function trocarModoGrade(m: ModoGrade) { modoGrade.value = m; try { localStorage.setItem('ovitrampa-modo-grade', m); } catch { /* sem armazenamento */ } }
-function sugestaoEscolhida(lat: number, lng: number) { escolhendo.value = true; pontoEscolhido(lat, lng); }
+function sugestaoEscolhida(lat: number, lng: number) { painel.value = null; escolhendo.value = true; pontoEscolhido(lat, lng); }
 
 // ---- onde eu estou ----
 const minhaPos = ref<{ lat: number; lng: number; acc: number } | null>(null);
@@ -132,8 +141,14 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       </MapaSvg>
 
       <div v-if="escolhendo" class="faixa">
-        <span><Ic n="pin" /> Toque no mapa, no quintal onde fica a armadilha</span>
-        <span class="faixa-acoes"><button class="secundario" @click="novaPeloGps"><Ic n="locate" /> Estou no quintal</button><button class="secundario" @click="escolhendo = false">Cancelar</button></span>
+        <div class="faixa-linha">
+          <span v-if="!novoPonto" class="faixa-info"><b>Toque no quintal da casa</b><small>Toque de novo para mover o ponto</small></span>
+          <span v-else-if="infoPonto" class="faixa-info"><b>{{ infoPonto.local }}</b><small v-if="infoPonto.rua">{{ infoPonto.rua }}</small>
+            <small v-if="infoPonto.perto.length" class="faixa-alerta">A menos de {{ loja.config.espacamentoM || 400 }} m de {{ infoPonto.perto.map((c) => c.codigo).join(', ') }}</small></span>
+          <button class="secundario faixa-gps" title="Estou no quintal: usar minha localização" aria-label="Estou no quintal: usar minha localização" @click="novaPeloGps"><Ic n="locate" /><span>Aqui</span></button>
+        </div>
+        <span class="faixa-acoes"><button class="secundario" @click="cancelarPonto">Cancelar</button>
+          <button class="principal" :disabled="!novoPonto" @click="concluirPonto">Concluir</button></span>
       </div>
       <p v-if="aviso || msgMapa" class="nota" role="status">{{ aviso || msgMapa }}</p>
       <div v-if="grade && !escolhendo && !painel" class="grade-chip">
@@ -148,12 +163,12 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
         <span v-else class="gr-resumo"><b>{{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b> · {{ modoGrade === 'indice' ? 'média de ovos do quadrado' : 'armadilha com mais ovos' }}</span>
       </div>
 
-      <div class="fabs">
+      <div v-show="!escolhendo" class="fabs">
         <button v-if="loja.mapa" class="fab" :class="{ ligado: verGrade }" title="Grade de 400 m" aria-label="Mostrar a grade de 400 metros" :aria-pressed="verGrade" @click="alternarGrade"><Ic n="grade" /></button>
         <button v-if="loja.mapa" class="fab" title="Onde estou (GPS)" aria-label="Onde estou" @click="localizar"><Ic n="locate" /></button>
         <button class="fab mais" title="Nova armadilha" aria-label="Nova armadilha" @click="comecarNova"><Ic n="plus" /></button>
       </div>
-      <div v-if="loja.mapa && !painel" class="legenda-chip" aria-label="Legenda: ovos no ciclo">
+      <div v-if="loja.mapa && !painel && !escolhendo" class="legenda-chip" aria-label="Legenda: ovos no ciclo">
         <span v-for="fx in FAIXAS_PADRAO" :key="fx.rotulo" :title="fx.rotulo + ' ovos'"><i class="bola" :style="{ background: fx.cor }" />{{ fx.rotulo.replace(' ou mais', '+') }}</span>
         <span :title="ROTULO_SEM_DADO"><i class="bola" :style="{ background: COR_SEM_DADO }" />sem dado</span>
       </div>
