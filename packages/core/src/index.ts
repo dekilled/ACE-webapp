@@ -7,3 +7,4 @@ export * from './lab';
 export * from './validacoes';
 export * from './mapa-svg';
 export * from './grade';
+export * from './etiquetas';

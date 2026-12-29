@@ -5,6 +5,11 @@ import { loja, salvarConfig, exportarBackup, importarBackup, marcarBackupFeito, 
 import { dataBR, hojeISO } from '../util';
 
 const f = reactive({ ...loja.config, ciclo: { ...loja.config.ciclo } });
+const ATALHOS = [
+  { t: 'Semanal', d: '7 dias', u: 'dias', q: 7 }, { t: 'Quinzenal', d: '14 dias', u: 'dias', q: 14 },
+  { t: '15 dias', d: '10 ciclos/ano', u: 'dias', q: 15 }, { t: 'Mensal', d: '1 mês', u: 'meses', q: 1 },
+] as const;
+const atalho = (a: (typeof ATALHOS)[number]) => { f.ciclo.unidade = a.u; f.ciclo.quantidade = a.q; };
 const msg = ref(''), erro = ref('');
 const entrada = ref<HTMLInputElement | null>(null);
 const novoNome = ref(''), novaFuncao = ref<'agente' | 'laboratorio' | 'coordenacao'>('agente');
@@ -29,7 +34,9 @@ async function salvar() {
   try {
     validarCiclo(f.ciclo);
     if (!Number.isInteger(f.prazoPalhetaDias) || f.prazoPalhetaDias < 1) throw new Error('O prazo da palheta deve ser de 1 dia ou mais.');
-    await salvarConfig({ ciclo: { ...f.ciclo }, prazoPalhetaDias: f.prazoPalhetaDias, agentePadrao: f.agentePadrao, analistaPadrao: f.analistaPadrao });
+    if (f.codigoIbge && !/^\d{7}$/.test(f.codigoIbge.trim())) throw new Error('O código IBGE do município tem 7 números.');
+    await salvarConfig({ ciclo: { ...f.ciclo }, prazoPalhetaDias: f.prazoPalhetaDias, agentePadrao: f.agentePadrao, analistaPadrao: f.analistaPadrao,
+      espacamentoM: f.espacamentoM, municipio: f.municipio.trim(), codigoIbge: f.codigoIbge.trim() });
     msg.value = 'Ajustes salvos ✓';
   } catch (e) { erro.value = (e as Error).message; }
 }
@@ -103,7 +110,10 @@ async function restaurar(e: Event) {
 
     <form class="cartao form" @submit.prevent="salvar">
       <h2>⚙️ Ciclo e prazos</h2>
-      <p class="dica">Valores provisórios. Ajuste quando a coordenação confirmar.</p>
+      <p class="dica">A norma (NT 3/2025) pede ciclo <b>semanal ou quinzenal</b> nas áreas prioritárias e <b>mensal</b> nas outras. Confirme com a coordenação.</p>
+      <div class="chips">
+        <button v-for="a in ATALHOS" :key="a.t" type="button" class="chip" :class="{ on: f.ciclo.unidade === a.u && f.ciclo.quantidade === a.q }" @click="atalho(a)">{{ a.t }}<small>{{ a.d }}</small></button>
+      </div>
       <div class="linha">
         <label>Duração do ciclo<input v-model.number="f.ciclo.quantidade" type="number" min="1"></label>
         <label>Em<select v-model="f.ciclo.unidade"><option value="dias">dias</option><option value="meses">meses</option></select></label>
@@ -112,6 +122,18 @@ async function restaurar(e: Event) {
       <p class="dica">Com isso, o ciclo de hoje vai de {{ dataBR(cicloDe(hojeISO(), f.ciclo.quantidade >= 1 && f.ciclo.inicio ? f.ciclo : loja.config.ciclo).inicio) }}
         a {{ dataBR(cicloDe(hojeISO(), f.ciclo.quantidade >= 1 && f.ciclo.inicio ? f.ciclo : loja.config.ciclo).fim) }}.</p>
       <label>A palheta deve ser recolhida em até (dias)<input v-model.number="f.prazoPalhetaDias" type="number" min="1"></label>
+      <p class="dica">A norma recomenda a troca da palheta <b>5 dias</b> depois da instalação, sem passar do prazo (a armadilha pode virar criadouro).</p>
+      <h3>Grade de distribuição</h3>
+      <div class="chips">
+        <button v-for="m in [300, 400]" :key="m" type="button" class="chip" :class="{ on: f.espacamentoM === m }" @click="f.espacamentoM = m">{{ m }} m<small>entre armadilhas</small></button>
+      </div>
+      <p class="dica">Município infestado: uma armadilha a cada 300 ou 400 m, conforme a capacidade da equipe (NT 3/2025).</p>
+      <h3>Município (para as etiquetas)</h3>
+      <div class="linha">
+        <label>Nome<input v-model="f.municipio" placeholder="Ex.: Botumirim" autocomplete="off"></label>
+        <label>Código IBGE<input v-model="f.codigoIbge" inputmode="numeric" maxlength="7" placeholder="7 números" autocomplete="off"></label>
+      </div>
+      <p class="dica">O código IBGE vai na etiqueta da palheta, junto do número da armadilha e da data (NT 3/2025, item 4.9).</p>
       <div class="acoes"><button type="submit" class="principal">Salvar ajustes</button></div>
     </form>
   </section>

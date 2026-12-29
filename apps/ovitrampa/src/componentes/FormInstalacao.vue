@@ -101,6 +101,7 @@ if (props.inicial) escolher(props.inicial.lat, props.inicial.lng);
       </div>
       <datalist id="lista-bairros"><option v-for="b in bairrosConhecidos" :key="b" :value="b" /></datalist>
       <label>Endereço<input v-model="d.endereco" placeholder="Rua, número" autocomplete="off"></label>
+      <p class="dica norma">No quintal (nunca dentro de casa), a <b>no máximo 1,5 m</b> de altura, <b>na sombra e protegida da chuva</b>, longe de crianças e animais. Não mudar de lugar até a coleta.</p>
       <label>Lugar no quintal (ajuda a achar na coleta)<input v-model="d.pontoNoQuintal" placeholder="Ex.: fundos, na sombra, perto do tanque" autocomplete="off"></label>
     </fieldset>
 

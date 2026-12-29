@@ -16,8 +16,9 @@ import Armadilhas from './telas/Armadilhas.vue';
 import Coleta from './telas/Coleta.vue';
 import Laboratorio from './telas/Laboratorio.vue';
 import Ajustes from './telas/Ajustes.vue';
+import Etiquetas from './telas/Etiquetas.vue';
 
-type Painel = 'ficha' | 'nova' | 'lista' | 'coleta' | 'laboratorio' | 'resumo' | 'ajustes';
+type Painel = 'ficha' | 'nova' | 'lista' | 'coleta' | 'laboratorio' | 'resumo' | 'ajustes' | 'etiquetas';
 const painel = ref<Painel | null>(null);
 const alvo = ref<string | null>(null);      // armadilha aberta (ficha, coleta)
 const rapido = ref(false);                  // coleta rápida (abre direto a câmera)
@@ -25,7 +26,7 @@ const chave = ref(0);
 const menu = ref(false);
 const mapa = ref<InstanceType<typeof MapaSvg> | null>(null);
 
-const TITULOS: Record<Painel, string> = { ficha: 'Armadilha', nova: 'Nova armadilha', lista: 'Armadilhas', coleta: 'Coleta', laboratorio: 'Laboratório', resumo: 'Resumo do ciclo', ajustes: 'Equipe e ajustes' };
+const TITULOS: Record<Painel, string> = { ficha: 'Armadilha', nova: 'Nova armadilha', lista: 'Armadilhas', coleta: 'Coleta', laboratorio: 'Laboratório', resumo: 'Resumo do ciclo', ajustes: 'Equipe e ajustes', etiquetas: 'Etiquetas para imprimir' };
 const titulo = computed(() => (painel.value === 'ficha' && alvo.value ? ovitrampa(alvo.value)?.codigo ?? 'Armadilha' : painel.value ? TITULOS[painel.value] : ''));
 
 function abrir(p: Painel | null, id: string | null = null, coletaRapida = false) {
@@ -78,7 +79,7 @@ function alternarGrade() {
     setTimeout(() => (aviso.value = ''), 8000);
   }
 }
-const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.mapa, loja.ovitrampas.filter((o) => o.ativa)) : null));
+const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.mapa, loja.ovitrampas.filter((o) => o.ativa), loja.config.espacamentoM || ESPACAMENTO_M) : null));
 function sugestaoEscolhida(lat: number, lng: number) { escolhendo.value = true; pontoEscolhido(lat, lng); }
 
 // ---- onde eu estou ----
@@ -133,7 +134,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       </div>
       <p v-if="aviso || msgMapa" class="nota" role="status">{{ aviso || msgMapa }}</p>
       <div v-if="grade && !escolhendo && !painel" class="grade-chip">
-        <b>Grade de {{ ESPACAMENTO_M }} m</b>
+        <b>Grade de {{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b>
         <span><i class="q-ok" />{{ grade.resumo.comArmadilha }} de {{ grade.resumo.precisam }} quadrados com armadilha</span>
         <span v-if="grade.resumo.faltando"><i class="q-falta" />faltam {{ grade.resumo.faltando }}: toque no <b>＋</b> tracejado</span>
         <span v-if="grade.resumo.comExcesso"><i class="q-excesso" />{{ grade.resumo.comExcesso }} com armadilha a mais</span>
@@ -165,6 +166,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       <Laboratorio v-else-if="painel === 'laboratorio'" />
       <Inicio v-else-if="painel === 'resumo'" @ir="irDoResumo" />
       <Ajustes v-else-if="painel === 'ajustes'" />
+      <Etiquetas v-else-if="painel === 'etiquetas'" />
     </Gaveta>
 
     <nav class="navbar" aria-label="Telas">
@@ -180,6 +182,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
         <div class="mlist">
           <button class="mrow" @click="abrir('lista')"><Ic n="lista" /><span>Armadilhas<small>{{ loja.ovitrampas.filter((o) => o.ativa).length }} ativas</small></span><Ic n="chev" /></button>
           <button class="mrow" @click="comecarNova"><Ic n="plus" /><span>Nova armadilha</span><Ic n="chev" /></button>
+          <button class="mrow" @click="abrir('etiquetas')"><Ic n="qr" /><span>Etiquetas<small>pote e palheta, com QR</small></span><Ic n="chev" /></button>
           <button class="mrow" @click="abrir('ajustes')"><Ic n="users" /><span>Equipe, ciclo e cópia de segurança</span><Ic n="chev" /></button>
           <button class="mrow" @click="entrada?.click(); menu = false"><Ic n="upload" /><span>{{ loja.mapa ? 'Trocar o mapa' : 'Importar mapa' }}<small>SVG do Editor cartográfico</small></span><Ic n="chev" /></button>
         </div>

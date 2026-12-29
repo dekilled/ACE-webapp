@@ -5,7 +5,7 @@
 import { reactive } from 'vue';
 import {
   importarMapaSvg, localizarQuarteirao, verificarEspacamento, validarInstalacao, encerrarInstalacao,
-  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO,
+  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO, palhetaDeOutraArmadilha, ESPACAMENTO_M,
   type Agente, type Bairro, type Ovitrampa, type Instalacao, type Visita, type Leitura, type AnaliseLab,
   type MapaImportado, type CicloConfig, type Ciclo, type SituacaoVisita, type Amostra, type Indices,
   type MotivoFimInstalacao, type SituacaoAnalise, type ConflitoEspacamento,
@@ -23,10 +23,16 @@ export interface Configuracao {
   agenteAtualId: string;
   dispositivoId: string;
   proximoCodigo: number;
+  /** Distância entre armadilhas na grade: 300 ou 400 m (NT 3/2025, item 4.12). */
+  espacamentoM: number;
+  /** Para as etiquetas (NT 3/2025, itens 4.7 e 4.9). */
+  municipio: string;
+  codigoIbge: string;
 }
 
 const CONFIG_PADRAO = (): Configuracao => ({
   ciclo: { ...CICLO_PADRAO }, prazoPalhetaDias: 5, agentePadrao: '', analistaPadrao: '', agenteAtualId: '', dispositivoId: novoId(), proximoCodigo: 1,
+  espacamentoM: ESPACAMENTO_M, municipio: '', codigoIbge: '',
 });
 
 type Registros = { bairros: Bairro[]; agentes: Agente[]; ovitrampas: Ovitrampa[]; instalacoes: Instalacao[]; visitas: Visita[]; leituras: Leitura[]; analises: AnaliseLab[] };
@@ -288,6 +294,8 @@ export async function registrarColeta(d: DadosColeta): Promise<Visita> {
   if (!d.agente.trim()) throw new Error('Informe o agente.');
   if (d.situacao === 'ok' && !d.codigoPalheta.trim()) throw new Error('Informe o código da palheta recolhida.');
   if (d.dataHora.slice(0, 10) < inst.dataInstalacao.slice(0, 10)) throw new Error('A coleta não pode ser antes da instalação.');
+  const outra = d.codigoPalheta.trim() ? palhetaDeOutraArmadilha(d.codigoPalheta, ovitrampa(d.ovitrampaId)?.codigo ?? '') : null;
+  if (outra) throw new Error(`Esta palheta é da ${outra}, não da ${ovitrampa(d.ovitrampaId)?.codigo}. Confira se pegou a palheta certa.`);
   const usada = d.codigoPalheta.trim() ? palhetaJaUsada(d.codigoPalheta) : undefined;
   if (usada && d.situacao === 'ok') throw new Error(`A palheta ${d.codigoPalheta.trim()} já foi registrada em outra coleta (${ovitrampa(usada.ovitrampaId)?.codigo ?? ''}). Confira o QR.`);
   const v = await salvar('visitas', {

@@ -59,7 +59,7 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
       <div class="indices">
         <div class="ind"><span>IPO</span><b>{{ ind.geral.ipo === null ? 'sem dado' : fmtNum(ind.geral.ipo) + '%' }}</b><small>armadilhas com ovos</small><em>{{ seta(ind.geral.ipo, indAnt.ipo) }}</em></div>
         <div class="ind"><span>IDO</span><b>{{ fmtNum(ind.geral.ido) }}</b><small>ovos por armadilha positiva</small><em>{{ seta(ind.geral.ido, indAnt.ido) }}</em></div>
-        <div class="ind"><span>IMO</span><b>{{ fmtNum(ind.geral.imo) }}</b><small>ovos por armadilha examinada</small><em>{{ seta(ind.geral.imo, indAnt.imo) }}</em></div>
+        <div class="ind"><span>IDV</span><b>{{ fmtNum(ind.geral.idv) }}</b><small>ovos por armadilha examinada</small><em>{{ seta(ind.geral.idv, indAnt.idv) }}</em></div>
       </div>
       <p class="dica">
         Examinadas: <b>{{ ind.geral.examinadas }}</b> · com ovos: <b>{{ ind.geral.positivas }}</b> · total de ovos: <b>{{ ind.geral.totalOvos }}</b> ·
@@ -72,11 +72,11 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
       <h3>Por bairro</h3>
       <p v-if="!bairros.length" class="dica">Sem armadilhas instaladas neste ciclo.</p>
       <div v-else class="rolagem"><table class="tabela">
-        <thead><tr><th>Bairro</th><th>IPO</th><th>IDO</th><th>IMO</th><th>Examinadas</th></tr></thead>
+        <thead><tr><th>Bairro</th><th>IPO</th><th>IDO</th><th>IDV</th><th>Examinadas</th></tr></thead>
         <tbody>
           <tr v-for="[nome, i] in bairros" :key="nome">
-            <td><span class="bola" :style="{ background: corDe(i.imo) }" />{{ nome }}</td>
-            <td>{{ i.ipo === null ? 'sem dado' : fmtNum(i.ipo) + '%' }}</td><td>{{ fmtNum(i.ido) }}</td><td>{{ fmtNum(i.imo) }}</td>
+            <td><span class="bola" :style="{ background: corDe(i.idv) }" />{{ nome }}</td>
+            <td>{{ i.ipo === null ? 'sem dado' : fmtNum(i.ipo) + '%' }}</td><td>{{ fmtNum(i.ido) }}</td><td>{{ fmtNum(i.idv) }}</td>
             <td>{{ i.examinadas }}<span v-if="i.pendentes" class="dica"> (+{{ i.pendentes }} pend.)</span></td>
           </tr>
         </tbody>
@@ -85,7 +85,7 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
         <span v-for="fx in FAIXAS_PADRAO" :key="fx.rotulo"><span class="bola" :style="{ background: fx.cor }" />{{ fx.rotulo }}</span>
         <span><span class="bola" :style="{ background: COR_SEM_DADO }" />{{ ROTULO_SEM_DADO }}</span>
       </div>
-      <p class="dica">Cor pelo IMO (ovos por armadilha). As faixas são provisórias, a confirmar com a equipe.</p>
+      <p class="dica">Cor pelo IDV (Índice de Densidade Vetorial: ovos por armadilha examinada, NT 3/2025). As faixas de cor são provisórias, a confirmar com a equipe.</p>
     </div>
   </section>
 </template>
