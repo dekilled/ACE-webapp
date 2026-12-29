@@ -526,22 +526,90 @@ function renderTiles(){const g=$('#gImg'),L=S.live;$('#attr').style.display=isLi
   g.setAttribute('opacity',mode==='sat'?1:(L.op??1));
   const r=svg.getBoundingClientRect(),wx0=-view.x/view.k,wy0=-view.y/view.k,wx1=(r.width-view.x)/view.k,wy1=(r.height-view.y)/view.k,src=LIVE_SRC[L.src||'esri'];
   let tz=Math.max(3,Math.min(L.maxZ||20,Math.ceil(L.z+Math.log2(view.k)-.25)));
-  if(tz>=13)tz=Math.max(12,availZ(tz,(wx0+wx1)/2,(wy0+wy1)/2));
+  {const cx=(wx0+wx1)/2,cy=(wy0+wy1)/2,ra=offArea?.rect;
+   if(ra&&cx>=ra.x0&&cx<=ra.x1&&cy>=ra.y0&&cy<=ra.y1&&(tz>offArea.zmax||!navigator.onLine))tz=Math.min(tz,offArea.zmax); // dentro da área guardada: usa as fotos do aparelho
+   else if(tz>=13)tz=Math.max(12,availZ(tz,cx,cy));}
   const want=new Map();
   const add=(z,under)=>{const s=TS*2**(L.z-z),n=2**z,i0=Math.floor((wx0+L.ox)/s),i1=Math.floor((wx1+L.ox)/s),j0=Math.max(0,Math.floor((wy0+L.oy)/s)),j1=Math.min(n-1,Math.floor((wy1+L.oy)/s));
     if((i1-i0+1)*(j1-j0+1)>220)return false;
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const xi=((i%n)+n)%n,k=z+'/'+xi+'/'+j;want.set(k,{z,x:i*s-L.ox,y:j*s-L.oy,s,url:src.url(z,xi,j),under});}return true;};
   while(tz>3&&!add(tz,false))tz--;
   if(tz-3>=3)add(tz-3,true); // camada de baixo, mais leve, aparece enquanto as finas carregam
-  for(const [k,el] of tileEls)if(!want.has(k)){el.remove();tileEls.delete(k);}
+  for(const [k,el] of tileEls)if(!want.has(k)){el.remove();tileEls.delete(k);const u=tileURLs.get(k);if(u){URL.revokeObjectURL(u);tileURLs.delete(k);}}
   const ns='http://www.w3.org/2000/svg',ord=[...want.entries()].sort((a,b)=>a[1].z-b[1].z);
   for(const [k,t] of ord){if(tileEls.has(k))continue;const el=document.createElementNS(ns,'image');
-    el.setAttribute('href',t.url);el.setAttribute('x',t.x);el.setAttribute('y',t.y);el.setAttribute('width',t.s*1.004);el.setAttribute('height',t.s*1.004);el.setAttribute('preserveAspectRatio','none');
+    if(tileKeys.has(k))tileURL(k).then(u=>el.setAttribute('href',u||t.url));else el.setAttribute('href',t.url);el.setAttribute('x',t.x);el.setAttribute('y',t.y);el.setAttribute('width',t.s*1.004);el.setAttribute('height',t.s*1.004);el.setAttribute('preserveAspectRatio','none');
     el.addEventListener('load',()=>{tileOk++;$('#liveMsg').hidden=true;});el.addEventListener('error',()=>{tileBad++;if(!tileOk&&tileBad>=4&&mode!=='final')$('#liveMsg').hidden=false;});
     tileEls.set(k,el);}
   // ordem: zoom menor embaixo
   const frag=document.createDocumentFragment();for(const [k] of ord)frag.appendChild(tileEls.get(k));g.appendChild(frag);
 }
+/* ---------- área guardada para usar sem internet ----------
+   As fotos de satélite de um retângulo ficam no aparelho (IndexedDB, coleção "tiles").
+   Depois disso, o mapa ao vivo funciona sem internet dentro da área. */
+let tileKeys=new Set(),tileURLs=new Map(),offArea=null,areaMode=false,areaRect=null,areaDrag=null,dl=null;
+const tilesOk=()=>db&&db.objectStoreNames.contains('tiles');
+function idbReq(r){return new Promise(res=>{r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);});}
+async function loadOffline(){if(!tilesOk())return;try{tileKeys=new Set(await idbReq(db.transaction('tiles').objectStore('tiles').getAllKeys())||[]);
+  offArea=await idbReq(db.transaction('p').objectStore('p').get('areaOffline'))||null;}catch{}}
+function tilePut(k,b){return new Promise(res=>{const tx=db.transaction('tiles','readwrite');tx.objectStore('tiles').put(b,k);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false);});}
+async function tileURL(k){if(tileURLs.has(k))return tileURLs.get(k);const b=await idbReq(db.transaction('tiles').objectStore('tiles').get(k));if(!b)return null;const u=URL.createObjectURL(b);tileURLs.set(k,u);return u;}
+const normRect=r=>({x0:Math.min(r.x0,r.x1),y0:Math.min(r.y0,r.y1),x1:Math.max(r.x0,r.x1),y1:Math.max(r.y0,r.y1)});
+/** Lista dos pedacinhos (tiles) que cobrem o retângulo, do zoom zMin ao zMax. */
+function tilesDaArea(r,zMin,zMax){const L=S.live,out=[];for(let z=zMin;z<=zMax;z++){const s=TS*2**(L.z-z);
+  const i0=Math.floor((r.x0+L.ox)/s),i1=Math.floor((r.x1+L.ox)/s),j0=Math.floor((r.y0+L.oy)/s),j1=Math.floor((r.y1+L.oy)/s);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)out.push([z,i,j]);}return out;}
+function cantosDaArea(r){const ll=(x,y)=>liveLL(x,y);return{no:ll(r.x0,r.y0),ne:ll(r.x1,r.y0),se:ll(r.x1,r.y1),so:ll(r.x0,r.y1)};}
+const kmDe=(a,b)=>{const R=6371,dl=(b.lat-a.lat)*Math.PI/180,dn=(b.lon-a.lon)*Math.PI/180,m=Math.cos((a.lat+b.lat)*Math.PI/360);return R*Math.hypot(dl,dn*m);};
+const DETALHE={17:'Boa (ruas e quarteirões)',18:'Ótima (casas)',19:'Máxima (quintais)'};
+let detalhe=18;
+function areaProps(){
+  if(dl)return `<div class="row"><b>⬇️ Guardando a área…</b><progress id="dlBar" max="${dl.total}" value="${dl.done}" style="width:100%"></progress><span id="dlTxt" class="mute">${dl.done} de ${dl.total} fotos</span></div><div class="acts"><button class="ib danger" id="aCancel2" data-tip="Parar de baixar (o que já foi guardado continua)">✕<span>Parar</span></button></div>`;
+  let h=`<p class="mute" style="margin:16px 0 4px"><b style="color:var(--ink)">📦 Usar sem internet</b></p>`;
+  if(areaRect){const r=normRect(areaRect),c=cantosDaArea(r),w=kmDe(c.no,c.ne),hh=kmDe(c.no,c.so),n=tilesDaArea(r,Math.max(10,detalhe-6),detalhe).filter(([z,i,j])=>!tileKeys.has(z+'/'+i+'/'+j)).length;
+    const fmt=p=>`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`;
+    h+=`<p class="mute tip" style="margin:0 0 6px">Área de ${w.toFixed(2).replace('.',',')} × ${hh.toFixed(2).replace('.',',')} km. Cantos:</p>
+      <p class="mute" style="font-family:ui-monospace,monospace;font-size:12px;margin:0 0 8px">NO ${fmt(c.no)}<br>NE ${fmt(c.ne)}<br>SE ${fmt(c.se)}<br>SO ${fmt(c.so)}</p>`+
+      field('Detalhe das fotos',`<select id="aDet">${Object.entries(DETALHE).map(([z,t])=>`<option value="${z}" ${+z===detalhe?'selected':''}>${t}</option>`).join('')}</select>`)+
+      `<p class="mute">${n} foto(s) para baixar, uns ${Math.max(1,Math.round(n*0.022))} MB.${n>8000?' <b style="color:var(--danger)">Área grande demais: diminua o retângulo ou o detalhe.</b>':''}</p>
+      <div class="acts"><button class="ib" id="aBaixar" ${n>8000?'disabled':''} data-tip="Baixar e guardar as fotos desta área neste aparelho">⬇️<span>Guardar área</span></button><button class="ib" id="aRefazer" data-tip="Marcar outro retângulo">✂️<span>Refazer</span></button><button class="ib danger" id="aDescartar" data-tip="Desistir deste retângulo">✕<span>Cancelar</span></button></div>`;
+  }else{
+    h+=`<p class="mute tip" style="margin:0 0 6px">Marque um retângulo em volta da cidade. As fotos dessa área ficam guardadas neste aparelho, e o mapa funciona sem internet.</p>`;
+    if(offArea)h+=`<p class="mute">✅ Área guardada em ${new Date(offArea.data).toLocaleDateString('pt-BR')}: ${offArea.fotos} fotos, uns ${Math.max(1,Math.round(offArea.bytes/1e6))} MB.</p>`;
+    h+=`<div class="acts"><button class="ib" id="aMarcar" data-tip="Arraste um retângulo no mapa em volta da área">✂️<span>${offArea?'Nova área':'Marcar área'}</span></button>`+
+      (offArea?`<button class="ib" id="aImagem" data-tip="Baixar a imagem da área guardada e um arquivo com as coordenadas dos 4 cantos">🖼️<span>Imagem + cantos</span></button><button class="ib danger" id="aApagar" data-tip="Apagar as fotos guardadas deste aparelho">🗑<span>Apagar</span></button>`:'')+`</div>`;
+  }
+  return h;}
+function updDl(){const b=$('#dlBar'),t=$('#dlTxt');if(b){b.value=dl.done;b.max=dl.total;}if(t)t.textContent=`${dl.done} de ${dl.total} fotos${dl.fail?` (${dl.fail} falharam)`:''}`;}
+async function zDisponivel(z,x,y){const L=S.live;for(let zz=z;zz>=15;zz--){const s=TS*2**(L.z-zz),i=Math.floor((x+L.ox)/s),j=Math.floor((y+L.oy)/s);
+  try{const r=await fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/${zz}/${j}/${i}/1/1`),d=await r.json();if(!(Array.isArray(d?.data)&&d.data[0]===0))return zz;}catch{return z;}}return 15;}
+async function baixarArea(){if(!tilesOk()){toast('Este navegador não deixa guardar fotos. Tente outro navegador.',null,5000);return;}
+  const r=normRect(areaRect),zMax=await zDisponivel(detalhe,(r.x0+r.x1)/2,(r.y0+r.y1)/2);
+  const lista=tilesDaArea(r,Math.max(10,zMax-6),zMax);dl={total:lista.length,done:0,fail:0,bytes:0,cancel:false};renderProps();
+  let idx=0;const trab=async()=>{while(idx<lista.length&&!dl.cancel){const [z,i,j]=lista[idx++],k=z+'/'+i+'/'+j;
+    if(!tileKeys.has(k)){try{const resp=await fetch(LIVE_SRC.esri.url(z,i,j));if(!resp.ok)throw 0;const b=await resp.blob();if(await tilePut(k,b)){tileKeys.add(k);dl.bytes+=b.size;}else dl.fail++;}catch{dl.fail++;}}
+    dl.done++;if(dl.done%5===0||dl.done===dl.total)updDl();}};
+  await Promise.all(Array.from({length:6},trab));
+  const c=cantosDaArea(r),fim=dl;dl=null;
+  if(fim.done-fim.fail>0){offArea={n:c.no.lat,s:c.so.lat,o:c.no.lon,l:c.ne.lon,rect:r,zmax:zMax,fotos:(offArea&&offArea.rect?offArea.fotos:0)+fim.done-fim.fail,bytes:(offArea?offArea.bytes:0)+fim.bytes,data:Date.now()};
+    const tx=db.transaction('p','readwrite');tx.objectStore('p').put(offArea,'areaOffline');}
+  areaRect=null;renderEdit();renderProps();
+  toast(fim.cancel?'Parou. O que já foi baixado ficou guardado.':fim.fail===fim.total?'Não consegui baixar: confira a internet.':fim.fail?`Área guardada, mas ${fim.fail} foto(s) falharam. Tente de novo para completar.`:'Área guardada! O mapa funciona sem internet nessa área. ✓',null,6000);}
+/** Junta as fotos guardadas numa imagem só, recortada no retângulo, e baixa junto as coordenadas dos cantos. */
+async function imagemDaArea(){if(!offArea)return;const L=S.live,r=offArea.rect;let z=offArea.zmax,s,W,H;
+  for(;z>=10;z--){s=TS*2**(L.z-z);W=Math.round((r.x1-r.x0)/s*TS);H=Math.round((r.y1-r.y0)/s*TS);if(Math.max(W,H)<=8000)break;}
+  toast('Montando a imagem…',null,4000);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');ctx.fillStyle='#4c5643';ctx.fillRect(0,0,W,H);
+  const px=TS/s;let falt=0;
+  for(const [zz,i,j] of tilesDaArea(r,z,z)){const k=zz+'/'+i+'/'+j;let b=await idbReq(db.transaction('tiles').objectStore('tiles').get(k));
+    if(!b){try{const resp=await fetch(LIVE_SRC.esri.url(zz,i,j));if(resp.ok)b=await resp.blob();}catch{}}
+    if(!b){falt++;continue;}try{const im=await createImageBitmap(b);ctx.drawImage(im,Math.round((i*s-L.ox-r.x0)*px),Math.round((j*s-L.oy-r.y0)*px),TS,TS);im.close?.();}catch{falt++;}}
+  const c=cantosDaArea(r),fmt=p=>`${p.lat.toFixed(7)}, ${p.lon.toFixed(7)}`,mpp=156543.03392*Math.cos(c.no.lat*Math.PI/180)/2**z;
+  const txt=`Recorte de satélite (${LIVE_SRC.esri.attr})\nImagem: ${W} x ${H} pixels, zoom ${z}, cerca de ${mpp.toFixed(2)} m por pixel\n\nCantos (latitude, longitude):\nNoroeste (canto de cima, esquerda):  ${fmt(c.no)}\nNordeste (canto de cima, direita):    ${fmt(c.ne)}\nSudeste (canto de baixo, direita):    ${fmt(c.se)}\nSudoeste (canto de baixo, esquerda):  ${fmt(c.so)}\n\nProjeção Web Mercator (EPSG:3857): a imagem é "reta" no norte, sem giro.\n`;
+  cv.toBlob(async b=>{await download(`recorte-satelite-${stamp()}.png`,b);await download(`recorte-satelite-${stamp()}-cantos.txt`,new Blob([txt],{type:'text/plain'}));
+    if(falt)toast(`${falt} pedaço(s) da imagem faltaram (sem internet e sem foto guardada).`,null,5000);},'image/png');}
+async function apagarArea(){if(!tilesOk())return;const tx=db.transaction(['tiles','p'],'readwrite');tx.objectStore('tiles').clear();tx.objectStore('p').delete('areaOffline');
+  await new Promise(r=>{tx.oncomplete=r;tx.onerror=r;});tileKeys.clear();tileURLs.forEach(u=>URL.revokeObjectURL(u));tileURLs.clear();offArea=null;renderProps();toast('Fotos guardadas apagadas deste aparelho.');}
 function liveProps(){const L=S.live,on=isLive();
   return `<p class="mute" style="margin-top:0"><b style="color:var(--ink)">🛰️ Satélite ao vivo</b></p>
   <p class="mute" style="margin-top:-4px">${on?'Tudo o que você desenhar já sai com a localização exata.':'Primeiro, ache a sua cidade:'}</p>`+
@@ -551,7 +619,7 @@ function liveProps(){const L=S.live,on=isLive();
   <details><summary>Mais ajustes do satélite</summary>`+
   field(`Transparência da foto: <b id="lOv">${Math.round((L.op??1)*100)}%</b>`,`<input type="range" id="lO" min="0" max="1" step=".05" value="${L.op??1}">`)+
   field(`Zoom máximo da foto: <b id="lZv">${L.maxZ||20}</b>`,`<input type="range" id="lZ" min="14" max="20" value="${L.maxZ||20}">`)+
-  `<p class="mute" style="font-size:12px">O app descobre sozinho até onde existe foto em cada lugar e, passando disso, amplia a melhor foto. Se ainda aparecer "not available", baixe este limite.</p></details>`;}
+  `<p class="mute" style="font-size:12px">O app descobre sozinho até onde existe foto em cada lugar e, passando disso, amplia a melhor foto. Se ainda aparecer "not available", baixe este limite.</p></details>`+(on?areaProps():'');}
 let liveRes=[],liveT=0;
 function liveGo(v,bb){const L=S.live;snapshot();if(L.ox==null){const p=mercPx(v.lat,v.lon,L.z);L.ox=Math.round(p.x);L.oy=Math.round(p.y);}
   const r=svg.getBoundingClientRect();
@@ -696,6 +764,7 @@ function renderEdit(){
       h+=`<path d="M${pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="#a98bff33" stroke="#a98bff" stroke-width="${2/k}" pointer-events="none"/>`;}
     h+=draw.filter(p=>!p.fill).map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${5/k}" fill="#fff" stroke="#7c5cff" stroke-width="${2/k}" pointer-events="none"/>`).join('');
   }
+  if(areaRect){const r=normRect(areaRect);h+=`<rect x="${r.x0}" y="${r.y0}" width="${r.x1-r.x0}" height="${r.y1-r.y0}" fill="#7cffb222" stroke="#7cffb2" stroke-width="${2.5/k}" stroke-dasharray="${8/k} ${5/k}" pointer-events="none"/>`+[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${5/k}" fill="#7cffb2" pointer-events="none"/>`).join('');}
   if(hover&&(isDraw())&&hover.snap)h+=`<circle cx="${hover.x}" cy="${hover.y}" r="${9/k}" fill="none" stroke="#7cffb2" stroke-width="${2.5/k}" pointer-events="none"/>`;
   if(tool==='geo'||sel?.k==='g')h+=geoMarks(k);
   if(tool==='geo'&&pending&&hover)h+=`<circle cx="${hover.x}" cy="${hover.y}" r="${3/k}" fill="#ffd166" pointer-events="none"/>`;
@@ -859,6 +928,7 @@ svg.addEventListener('pointerdown',e=>{
   try{svg.setPointerCapture(e.pointerId);}catch{}pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===2){const [a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k,vx:view.x,vy:view.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};drag=null;pending=null;hideLoupe();renderEdit();return;}
   if(e.button===2)return;
+  if(areaMode){const p0=toWorld(e);areaDrag=true;areaRect={x0:p0.x,y0:p0.y,x1:p0.x,y1:p0.y};renderEdit();return;}
   snapMul=mulFor(e);
   if(e.pointerType==='pen'&&!penMode&&!penHinted){penHinted=true;toast('S Pen detectada: ative o Modo S Pen (P) para o dedo só navegar');}
   const p=toWorld(e),t=e.target,k=t.dataset?.k,id=t.dataset?.id;
@@ -891,6 +961,7 @@ svg.addEventListener('pointermove',e=>{
     const k=Math.min(20,Math.max(.05,pinch.k*d/pinch.d)),cx=pinch.cx-r.left,cy=pinch.cy-r.top;
     view.k=k;view.x=cx-(cx-pinch.vx)*k/pinch.k+((a.x+b.x)/2-pinch.cx);view.y=cy-(cy-pinch.vy)*k/pinch.k+((a.y+b.y)/2-pinch.cy);setView();return;}
   const p=toWorld(e);
+  if(areaDrag){areaRect.x1=p.x;areaRect.y1=p.y;renderEdit();return;}
   if(pending&&pending.id===e.pointerId){hover=snapPoint(p,e);renderEdit();showLoupe(e);return;}
   if(e.pointerType!=='mouse'&&!drag)snapMul=mulFor(e);
   if(drag){
@@ -910,6 +981,8 @@ svg.addEventListener('pointermove',e=>{
 });
 const up=e=>{
   pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;
+  if(areaDrag){areaDrag=null;areaMode=false;const r=normRect(areaRect);if((r.x1-r.x0)*view.k<20||(r.y1-r.y0)*view.k<20){areaRect=null;toast('Retângulo pequeno demais. Toque em Marcar área e arraste de novo.');}
+    else{sel={k:'img'};document.body.classList.add('panel');}$('#hintTx').textContent=forMouse(TOOLS.find(o=>o.id===tool).hint);renderEdit();renderProps();return;}
   if(pending&&pending.id===e.pointerId){pending=null;hideLoupe();
     if(e.type==='pointerup'&&hover){const q=hover;tool==='geo'?(hover=null,geoTap(q)):addPoint(q);}
     if(e.pointerType==='touch')hover=null;renderEdit();updActbar();return;}
@@ -1067,6 +1140,7 @@ P_.addEventListener('input',e=>{
   if(id==='dColor')S.def.color=t.value;
   if(id==='dW'){S.def.w=+t.value;$('#dWv').textContent=S.def.w;}
   if(id==='dR'){S.def.snapR=+t.value;$('#dRv').textContent=S.def.snapR;}
+  if(id==='aDet'){detalhe=+t.value;renderProps();return;}
   if(S.live&&id==='lO'){S.live.op=+t.value;$('#lOv').textContent=Math.round(S.live.op*100)+'%';renderTiles();}
   if(S.live&&id==='lZ'){S.live.maxZ=+t.value;$('#lZv').textContent=t.value;renderTiles();}
   if(S.img){const im=S.img;
@@ -1104,6 +1178,13 @@ P_.addEventListener('click',e=>{
     toast(T.n+(s?' aplicada':' selecionada'));return;}
   const gd=e.target.closest('[data-gdel]');if(gd){eraseAt('g',gd.dataset.gdel);sel=null;renderProps();return;}
   const gm=e.target.closest('[data-gmode]');if(gm){snapshot();S.geo.mode=gm.dataset.gmode;renderEdit();renderProps();save();return;}
+  const bid=(e.target.closest('button')||e.target).id;
+  if(bid==='aMarcar'||bid==='aRefazer'){areaMode=true;areaRect=null;document.body.classList.remove('panel');$('#hint').hidden=false;$('#hintTx').textContent=forMouse('Arraste o dedo no mapa, de um canto ao outro, para marcar o retângulo da área.');toast('Arraste um retângulo em volta da área',null,3000);renderEdit();return;}
+  if(bid==='aDescartar'){areaRect=null;renderEdit();renderProps();return;}
+  if(bid==='aBaixar'){baixarArea();return;}
+  if(bid==='aCancel2'&&dl){dl.cancel=true;return;}
+  if(bid==='aImagem'){imagemDaArea();return;}
+  if(bid==='aApagar'){const b=e.target.closest('button');if(!b.dataset.c){b.dataset.c=1;b.querySelector('span').textContent='Confirmar?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.querySelector('span').textContent='Apagar';}},3000);return;}apagarArea();return;}
   if(e.target.id==='lQB'){liveSearch($('#lQ').value);return;}
   if(e.target.id==='lGeo'){liveLocate();return;}
   const rb=e.target.closest('[data-ri]');if(rb){const o=liveRes[+rb.dataset.ri];if(o)liveGo({lat:+o.lat,lon:+o.lon},o.boundingbox);return;}
@@ -1433,7 +1514,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#help').hidden)hideHe
 
 /* ---------- salvamento local (IndexedDB) ---------- */
 let db=null;
-function openDB(){return new Promise(res=>{try{const r=indexedDB.open('editor-cartografico',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});}
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('editor-cartografico',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('p'))d.createObjectStore('p');if(!d.objectStoreNames.contains('tiles'))d.createObjectStore('tiles');};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}});}
 let saveT=null;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,500);}
 function save(manual){
   clearTimeout(saveT);const data=JSON.stringify(S);
@@ -1445,7 +1526,7 @@ function mark(manual){const d=new Date();$('#saveChip').textContent='✓ Salvo '
   let last=0;try{last=+localStorage.getItem(BK)||0;}catch{}
   if(!backupAsked&&S.streets.length>=3&&Date.now()-last>2*3600e3){backupAsked=true;setTimeout(()=>toast('Dica: guarde uma cópia do mapa no aparelho, para não perder nada.',{label:'Guardar cópia',fn:()=>$('#bProj').click()},10000),1500);}$('#fSave').textContent=`Salvo localmente às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;if(manual)toast('Projeto salvo neste navegador');}
 async function load(){
-  db=await openDB();let data=null;
+  db=await openDB();await loadOffline();let data=null;
   try{if(db)data=await new Promise(r=>{const q=db.transaction('p').objectStore('p').get('atual');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});
     if(!data)data=localStorage.getItem('editor-cartografico');}catch{}
   if(data){try{S={...blank(),...JSON.parse(data)};}catch{}}else S=blank();norm();
