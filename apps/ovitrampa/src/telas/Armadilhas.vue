@@ -8,8 +8,8 @@ import { dataBR, hojeISO } from '../util';
 import FormInstalacao from '../componentes/FormInstalacao.vue';
 import MapaSvg from '../componentes/MapaSvg.vue';
 
-const props = defineProps<{ abrir?: string | null }>();
-const emit = defineEmits<{ coletar: [id: string] }>();
+const props = defineProps<{ abrir?: string | null; naGaveta?: boolean }>();
+const emit = defineEmits<{ coletar: [id: string]; nova: []; verNoMapa: [id: string] }>();
 
 const modo = ref<'lista' | 'nova' | 'detalhe' | 'troca'>(props.abrir ? 'detalhe' : 'lista');
 const selecionada = ref<string | null>(props.abrir ?? null);
@@ -51,10 +51,10 @@ async function desativar() {
     <FormInstalacao v-else-if="modo === 'troca' && atual" :troca-de="atual.id" @pronto="pronto" @cancelar="modo = 'detalhe'" />
 
     <template v-else-if="modo === 'detalhe' && atual">
-      <button class="voltar" @click="modo = 'lista'">← Todas as armadilhas</button>
+      <button v-if="!(naGaveta && abrir)" class="voltar" @click="modo = 'lista'">← Todas as armadilhas</button>
       <div class="cartao">
         <p v-if="aviso" class="ok-msg">{{ aviso }}</p>
-        <h2>{{ atual.codigo }} <span v-if="!atual.ativa" class="etiqueta cinza">desativada</span></h2>
+        <h2 v-if="!naGaveta || !abrir">{{ atual.codigo }} <span v-if="!atual.ativa" class="etiqueta cinza">desativada</span></h2>
         <dl class="ficha">
           <dt>Bairro</dt><dd>{{ nomeBairro(atual.bairroId) }}</dd>
           <dt>Quarteirão</dt><dd>{{ atual.quarteirao }}</dd>
@@ -70,6 +70,7 @@ async function desativar() {
         <div v-if="atual.ativa" class="acoes">
           <button class="principal" @click="emit('coletar', atual.id)">📋 Registrar coleta</button>
           <button class="secundario" @click="modo = 'troca'">🏠 Mudar de imóvel</button>
+          <button v-if="naGaveta" class="secundario" @click="emit('verNoMapa', atual.id)">Ver no mapa</button>
           <button class="secundario perigo" @click="desativando = !desativando">Desativar</button>
         </div>
         <div v-if="desativando" class="alerta">
@@ -80,7 +81,7 @@ async function desativar() {
           <button class="principal perigo" @click="desativar">Confirmar desativação</button>
         </div>
       </div>
-      <MapaSvg v-if="loja.mapa" :destaque="atual.id" altura="34vh" />
+      <MapaSvg v-if="loja.mapa && !naGaveta" :destaque="atual.id" altura="34vh" />
 
       <div class="cartao">
         <h3>Histórico de visitas</h3>
@@ -109,7 +110,7 @@ async function desativar() {
     <template v-else>
       <div class="barra">
         <input v-model="busca" type="search" placeholder="Procurar por código, bairro, rua ou morador" aria-label="Procurar armadilha">
-        <button class="principal" @click="modo = 'nova'">＋ Nova armadilha</button>
+        <button class="principal" @click="naGaveta ? emit('nova') : (modo = 'nova')">＋ Nova armadilha</button>
       </div>
       <label class="marcar"><input v-model="mostrarInativas" type="checkbox"> Mostrar desativadas</label>
       <p v-if="!loja.ovitrampas.length" class="vazio">Nenhuma armadilha cadastrada. Toque em <b>＋ Nova armadilha</b> para começar.</p>

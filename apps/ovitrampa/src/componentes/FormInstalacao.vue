@@ -10,7 +10,7 @@ import { hojeISO, fmtNum } from '../util';
 import MapaSvg from './MapaSvg.vue';
 import CampoAgente from './CampoAgente.vue';
 
-const props = defineProps<{ trocaDe?: string }>();
+const props = defineProps<{ trocaDe?: string; inicial?: { lat: number; lng: number } | null; semMapa?: boolean }>();
 const emit = defineEmits<{ pronto: [id: string]; cancelar: [] }>();
 const ov = computed(() => (props.trocaDe ? ovitrampa(props.trocaDe) : undefined));
 
@@ -64,11 +64,12 @@ async function salvar() {
   } catch (e) { erros.value = (e as Error).message.split('\n'); }
   finally { salvando.value = false; }
 }
+if (props.inicial) escolher(props.inicial.lat, props.inicial.lng);
 </script>
 
 <template>
   <form class="cartao form" @submit.prevent="salvar">
-    <h2>{{ trocaDe ? `Mudar ${ov?.codigo} de imóvel` : 'Nova armadilha' }}</h2>
+    <h2 v-if="!semMapa">{{ trocaDe ? `Mudar ${ov?.codigo} de imóvel` : 'Nova armadilha' }}</h2>
     <p v-if="trocaDe" class="dica">A instalação atual ({{ nomeBairro(ov!.bairroId) }}, quarteirão {{ ov?.quarteirao }}) será encerrada e fica no histórico.</p>
 
     <label v-if="!trocaDe">Código da armadilha<input v-model="d.codigo" required autocomplete="off"></label>
@@ -83,8 +84,8 @@ async function salvar() {
       <legend>1. Onde fica</legend>
       <button type="button" class="principal" @click="usarGps">📍 Estou no quintal: usar minha localização</button>
       <p v-if="gps" class="dica">{{ gps }}</p>
-      <p class="dica">{{ loja.mapa ? 'Ou toque no mapa, no quintal do imóvel. O bairro, o quarteirão e a rua aparecem sozinhos.' : 'Sem mapa importado: use a localização ou cole a coordenada do Google Maps.' }}</p>
-      <MapaSvg v-if="loja.mapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
+      <p v-if="!semMapa" class="dica">{{ loja.mapa ? 'Ou toque no mapa, no quintal do imóvel. O bairro, o quarteirão e a rua aparecem sozinhos.' : 'Sem mapa importado: use a localização ou cole a coordenada do Google Maps.' }}</p>
+      <MapaSvg v-if="loja.mapa && !semMapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
       <div class="linha">
         <label>Latitude<input v-model="latTxt" inputmode="decimal" placeholder="-16.86" @change="digitarCoordenada" @paste="colarCoordenada"></label>
         <label>Longitude<input v-model="lngTxt" inputmode="decimal" placeholder="-43.00" @change="digitarCoordenada" @paste="colarCoordenada"></label>

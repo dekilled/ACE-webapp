@@ -1,58 +1,167 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { loja } from './dados/loja';
+/**
+ * Layout no estilo do Editor cartográfico: o mapa ocupa a tela, a barra de baixo abre os painéis
+ * (que sobem por cima do mapa) e o ＋ marca uma armadilha nova direto no mapa.
+ */
+import { computed, ref } from 'vue';
+import { COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO } from '@ovitrampa/core';
+import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem } from './dados/loja';
+import { dataBR, hojeISO } from './util';
+import MapaSvg from './componentes/MapaSvg.vue';
+import Gaveta from './componentes/Gaveta.vue';
+import Ic from './componentes/Ic.vue';
+import FormInstalacao from './componentes/FormInstalacao.vue';
 import Inicio from './telas/Inicio.vue';
 import Armadilhas from './telas/Armadilhas.vue';
 import Coleta from './telas/Coleta.vue';
 import Laboratorio from './telas/Laboratorio.vue';
-import MapaTela from './telas/MapaTela.vue';
 import Ajustes from './telas/Ajustes.vue';
 
-const ABAS = [
-  { id: 'inicio', ic: '📊', t: 'Resumo' },
-  { id: 'armadilhas', ic: '🪤', t: 'Armadilhas' },
-  { id: 'coleta', ic: '📋', t: 'Coleta' },
-  { id: 'laboratorio', ic: '🔬', t: 'Laboratório' },
-  { id: 'mapa', ic: '🗺️', t: 'Mapa' },
-  { id: 'ajustes', ic: '⚙️', t: 'Ajustes' },
-] as const;
-type Aba = (typeof ABAS)[number]['id'];
+type Painel = 'ficha' | 'nova' | 'lista' | 'coleta' | 'laboratorio' | 'resumo' | 'ajustes';
+const painel = ref<Painel | null>(null);
+const alvo = ref<string | null>(null);      // armadilha aberta (ficha, coleta)
+const rapido = ref(false);                  // coleta rápida (abre direto a câmera)
+const chave = ref(0);
+const menu = ref(false);
+const mapa = ref<InstanceType<typeof MapaSvg> | null>(null);
 
-const lerHash = (): Aba => (ABAS.find((a) => location.hash === '#' + a.id)?.id ?? 'inicio');
-const aba = ref<Aba>(lerHash());
-const abrirId = ref<string | null>(null);
-const rapido = ref(false);
-const chave = ref(0); // força a tela a recomeçar quando muda de aba pelo atalho
+const TITULOS: Record<Painel, string> = { ficha: 'Armadilha', nova: 'Nova armadilha', lista: 'Armadilhas', coleta: 'Coleta', laboratorio: 'Laboratório', resumo: 'Resumo do ciclo', ajustes: 'Equipe e ajustes' };
+const titulo = computed(() => (painel.value === 'ficha' && alvo.value ? ovitrampa(alvo.value)?.codigo ?? 'Armadilha' : painel.value ? TITULOS[painel.value] : ''));
 
-function ir(a: string, id: string | null = null, coletaRapida = false) {
-  abrirId.value = id; rapido.value = coletaRapida; aba.value = a as Aba; chave.value++;
-  if (location.hash !== '#' + a) history.pushState(null, '', '#' + a);
-  window.scrollTo({ top: 0 });
+function abrir(p: Painel | null, id: string | null = null, coletaRapida = false) {
+  painel.value = p; alvo.value = id; rapido.value = coletaRapida; menu.value = false; escolhendo.value = false; chave.value++;
 }
-const aoVoltar = () => { aba.value = lerHash(); abrirId.value = null; chave.value++; };
-onMounted(() => addEventListener('popstate', aoVoltar));
-onBeforeUnmount(() => removeEventListener('popstate', aoVoltar));
+const fechar = () => { painel.value = null; alvo.value = null; novoPonto.value = null; };
+
+// ---- barra de baixo ----
+const ciclo = computed(() => cicloAtual());
+const pendentes = computed(() => loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && !coletasNoCiclo(o.id, ciclo.value).length).length);
+const aContar = computed(() => coletasAguardandoContagem().length);
+const NAV = computed(() => [
+  { id: null, ic: 'map', t: 'Mapa', n: 0 },
+  { id: 'coleta' as Painel, ic: 'coleta', t: 'Coleta', n: pendentes.value },
+  { id: 'laboratorio' as Painel, ic: 'lab', t: 'Laboratório', n: aContar.value },
+  { id: 'resumo' as Painel, ic: 'resumo', t: 'Resumo', n: 0 },
+]);
+const ativo = (id: Painel | null) => (id === null ? !painel.value || painel.value === 'ficha' || painel.value === 'nova' : painel.value === id);
+
+// ---- nova armadilha pelo mapa ----
+const escolhendo = ref(false);
+const novoPonto = ref<{ lat: number; lng: number } | null>(null);
+function comecarNova() {
+  menu.value = false;
+  if (!loja.mapa) { novoPonto.value = null; abrir('nova'); return; }
+  painel.value = null; escolhendo.value = true; novoPonto.value = null;
+}
+function pontoEscolhido(lat: number, lng: number) {
+  if (!escolhendo.value) return;
+  escolhendo.value = false; novoPonto.value = { lat, lng }; abrir('nova'); escolhendo.value = false;
+}
+function novaPeloGps() {
+  if (!navigator.geolocation) { aviso.value = 'Este aparelho não informa a localização. Toque no mapa.'; return; }
+  aviso.value = 'Procurando sua localização…';
+  navigator.geolocation.getCurrentPosition((p) => { aviso.value = ''; minhaPos.value = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; pontoEscolhido(p.coords.latitude, p.coords.longitude); },
+    (e) => { aviso.value = e.code === 1 ? 'A localização está bloqueada. Toque no mapa.' : 'Não consegui achar sua localização. Toque no mapa.'; }, { enableHighAccuracy: true, timeout: 20000 });
+}
+function novaPronta(id: string) { novoPonto.value = null; abrir('ficha', id); }
+
+// ---- onde eu estou ----
+const minhaPos = ref<{ lat: number; lng: number; acc: number } | null>(null);
+const aviso = ref('');
+function localizar() {
+  if (!navigator.geolocation) { aviso.value = 'Este aparelho não informa a localização.'; return; }
+  aviso.value = 'Procurando sua localização…';
+  navigator.geolocation.getCurrentPosition((p) => { minhaPos.value = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; aviso.value = ''; mapa.value?.centralizar(p.coords.latitude, p.coords.longitude, 400); },
+    (e) => { aviso.value = e.code === 1 ? 'A localização está bloqueada. Permita no navegador.' : 'Não consegui achar sua localização.'; }, { enableHighAccuracy: true, timeout: 20000 });
+}
+
+// ---- tocar numa armadilha no mapa ----
+function tocouArmadilha(id: string) { if (!escolhendo.value) abrir('ficha', id); }
+function verNoMapa(id: string) { const o = ovitrampa(id); painel.value = null; if (o) setTimeout(() => mapa.value?.centralizar(o.lat, o.lng, 250), 50); alvo.value = id; }
+const fichaColetada = computed(() => !!alvo.value && coletasNoCiclo(alvo.value, ciclo.value).length > 0);
+
+// ---- importar o mapa ----
+const entrada = ref<HTMLInputElement | null>(null);
+const msgMapa = ref('');
+async function arquivoMapa(e: Event) {
+  const arq = (e.target as HTMLInputElement).files?.[0]; (e.target as HTMLInputElement).value = '';
+  if (!arq) return;
+  try { const m = await importarMapa(await arq.text()); msgMapa.value = `Mapa importado: ${m.quarteiroes.length} quarteirões e ${m.ruas.length} ruas.` + (m.avisos.length ? ' ' + m.avisos[0] : ''); setTimeout(() => mapa.value?.enquadrar(), 50); }
+  catch (er) { msgMapa.value = (er as Error).message; }
+  setTimeout(() => (msgMapa.value = ''), 7000);
+}
+function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if (a === 'mapa') entrada.value?.click(); }
 </script>
 
 <template>
-  <header class="topo">
-    <h1>Ovitrampas <small>Botumirim</small></h1>
-    <nav class="abas" aria-label="Telas">
-      <button v-for="a in ABAS" :key="a.id" :class="{ on: aba === a.id }" :aria-current="aba === a.id ? 'page' : undefined" @click="ir(a.id)">
-        <span aria-hidden="true">{{ a.ic }}</span>{{ a.t }}
+  <header class="topo2">
+    <div class="titulo"><b>Ovitrampas</b><span>Ciclo {{ dataBR(ciclo.inicio).slice(0, 5) }} a {{ dataBR(ciclo.fim).slice(0, 5) }}</span></div>
+    <button class="hbtn" aria-label="Menu" title="Menu" @click="menu = !menu"><Ic n="menu" /></button>
+  </header>
+
+  <p v-if="loja.erroCarregar" class="erros" style="margin:12px">Não foi possível abrir os dados do aparelho: {{ loja.erroCarregar }}</p>
+  <p v-else-if="!loja.pronto" class="vazio">Carregando…</p>
+  <template v-else>
+    <main class="palco">
+      <MapaSvg ref="mapa" altura="100%" :modo="escolhendo ? 'escolher' : 'ver'" :marcador="novoPonto" :destaque="alvo" :posicao="minhaPos"
+               @abrir="tocouArmadilha" @escolher="pontoEscolhido">
+        <template #vazio>
+          <span class="vazio-mapa"><Ic n="map" /><b>Comece importando o mapa da cidade</b>O mapa vem do Editor cartográfico (Menu → Exportar → SVG).
+            <button class="principal" @click.stop="entrada?.click()"><Ic n="upload" /> Importar mapa</button></span>
+        </template>
+      </MapaSvg>
+
+      <div v-if="escolhendo" class="faixa">
+        <span><Ic n="pin" /> Toque no mapa, no quintal onde fica a armadilha</span>
+        <span class="faixa-acoes"><button class="secundario" @click="novaPeloGps"><Ic n="locate" /> Estou no quintal</button><button class="secundario" @click="escolhendo = false">Cancelar</button></span>
+      </div>
+      <p v-if="aviso || msgMapa" class="nota" role="status">{{ aviso || msgMapa }}</p>
+
+      <div class="fabs">
+        <button v-if="loja.mapa" class="fab" title="Onde estou (GPS)" aria-label="Onde estou" @click="localizar"><Ic n="locate" /></button>
+        <button class="fab mais" title="Nova armadilha" aria-label="Nova armadilha" @click="comecarNova"><Ic n="plus" /></button>
+      </div>
+      <div v-if="loja.mapa && !painel" class="legenda-chip" aria-label="Legenda: ovos no ciclo">
+        <span v-for="fx in FAIXAS_PADRAO" :key="fx.rotulo" :title="fx.rotulo + ' ovos'"><i class="bola" :style="{ background: fx.cor }" />{{ fx.rotulo.replace(' ou mais', '+') }}</span>
+        <span :title="ROTULO_SEM_DADO"><i class="bola" :style="{ background: COR_SEM_DADO }" />sem dado</span>
+      </div>
+    </main>
+
+    <Gaveta v-if="painel" :key="painel + chave" :titulo="titulo" :baixa="painel === 'ficha'" @fechar="fechar">
+      <template v-if="painel === 'ficha' && alvo">
+        <div class="acoes-ficha">
+          <button v-if="!fichaColetada && ovitrampa(alvo)?.ativa" class="principal" @click="abrir('coleta', alvo, true)"><Ic n="qr" /> Coletar (ler QR)</button>
+          <span v-else-if="fichaColetada" class="etiqueta verde">coletada neste ciclo ✓</span>
+          <span v-else-if="(vencimentoDaPalheta(alvo) ?? '9') < hojeISO()" class="etiqueta vermelha">venceu {{ dataBR(vencimentoDaPalheta(alvo)) }}</span>
+        </div>
+        <Armadilhas :abrir="alvo" na-gaveta @coletar="(id) => abrir('coleta', id)" @nova="comecarNova" @ver-no-mapa="verNoMapa" />
+      </template>
+      <FormInstalacao v-else-if="painel === 'nova'" sem-mapa :inicial="novoPonto" @pronto="novaPronta" @cancelar="fechar" />
+      <Armadilhas v-else-if="painel === 'lista'" na-gaveta @coletar="(id) => abrir('coleta', id)" @nova="comecarNova" @ver-no-mapa="verNoMapa" />
+      <Coleta v-else-if="painel === 'coleta'" :abrir="alvo" :rapido="rapido" />
+      <Laboratorio v-else-if="painel === 'laboratorio'" />
+      <Inicio v-else-if="painel === 'resumo'" @ir="irDoResumo" />
+      <Ajustes v-else-if="painel === 'ajustes'" />
+    </Gaveta>
+
+    <nav class="navbar" aria-label="Telas">
+      <button v-for="n in NAV" :key="n.t" :class="{ on: ativo(n.id) }" @click="n.id === null ? fechar() : abrir(n.id)">
+        <Ic :n="n.ic" /><span>{{ n.t }}</span><em v-if="n.n" class="contador">{{ n.n }}</em>
       </button>
     </nav>
-  </header>
-  <main class="conteudo">
-    <p v-if="loja.erroCarregar" class="erros">Não foi possível abrir os dados do aparelho: {{ loja.erroCarregar }}</p>
-    <p v-else-if="!loja.pronto" class="vazio">Carregando…</p>
-    <template v-else>
-      <Inicio v-if="aba === 'inicio'" :key="chave" @ir="(a) => ir(a)" />
-      <Armadilhas v-else-if="aba === 'armadilhas'" :key="chave" :abrir="abrirId" @coletar="(id) => ir('coleta', id)" />
-      <Coleta v-else-if="aba === 'coleta'" :key="chave" :abrir="abrirId" :rapido="rapido" />
-      <Laboratorio v-else-if="aba === 'laboratorio'" :key="chave" />
-      <MapaTela v-else-if="aba === 'mapa'" :key="chave" @abrir="(id) => ir('armadilhas', id)" @coletar="(id) => ir('coleta', id, true)" />
-      <Ajustes v-else :key="chave" />
-    </template>
-  </main>
+
+    <div v-if="menu" class="menu-fundo" @click.self="menu = false">
+      <div class="menu-gaveta" role="dialog" aria-label="Menu">
+        <span class="alca-fixa" />
+        <h2>Ovitrampas</h2>
+        <div class="mlist">
+          <button class="mrow" @click="abrir('lista')"><Ic n="lista" /><span>Armadilhas<small>{{ loja.ovitrampas.filter((o) => o.ativa).length }} ativas</small></span><Ic n="chev" /></button>
+          <button class="mrow" @click="comecarNova"><Ic n="plus" /><span>Nova armadilha</span><Ic n="chev" /></button>
+          <button class="mrow" @click="abrir('ajustes')"><Ic n="users" /><span>Equipe, ciclo e cópia de segurança</span><Ic n="chev" /></button>
+          <button class="mrow" @click="entrada?.click(); menu = false"><Ic n="upload" /><span>{{ loja.mapa ? 'Trocar o mapa' : 'Importar mapa' }}<small>SVG do Editor cartográfico</small></span><Ic n="chev" /></button>
+        </div>
+      </div>
+    </div>
+  </template>
+  <input ref="entrada" type="file" accept=".svg,image/svg+xml" hidden @change="arquivoMapa">
 </template>

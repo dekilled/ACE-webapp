@@ -13,7 +13,9 @@ const props = withDefaults(defineProps<{
   destaque?: string | null;
   mostrarAreas?: boolean;
   altura?: string;
-}>(), { modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh' });
+  /** Onde a pessoa está (GPS): ponto azul com a precisão. */
+  posicao?: { lat: number; lng: number; acc: number } | null;
+}>(), { modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh', posicao: null });
 const emit = defineEmits<{ escolher: [lat: number, lng: number]; abrir: [id: string] }>();
 
 const caixa = ref<HTMLDivElement | null>(null);
@@ -39,6 +41,7 @@ const pontos = computed(() => {
     return { id: o.id, codigo: o.codigo, x: p.x, y: p.y, cor: ovos === null ? COR_SEM_DADO : corDe(ovos) };
   });
 });
+const posXY = computed(() => (props.posicao && geo.value ? { ...geo.value.paraXY(props.posicao.lat, props.posicao.lng), r: props.posicao.acc / geo.value.metrosPorPixel } : null));
 const marcadorXY = computed(() => (props.marcador && geo.value ? geo.value.paraXY(props.marcador.lat, props.marcador.lng) : null));
 
 function zoom(f: number, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) {
@@ -99,12 +102,18 @@ function roda(e: WheelEvent) { e.preventDefault(); const p = paraMapa(e.clientX,
 let ro: ResizeObserver | null = null;
 onMounted(() => { ro = new ResizeObserver(() => { largura.value = caixa.value?.clientWidth ?? 800; }); if (caixa.value) ro.observe(caixa.value); });
 onBeforeUnmount(() => ro?.disconnect());
-defineExpose({ enquadrar });
+/** Leva a vista até um ponto (lat/lng), com uns `metros` de largura na tela. */
+function centralizar(lat: number, lng: number, metros = 300) {
+  const g = geo.value; if (!g) return;
+  const p = g.paraXY(lat, lng), w = metros / g.metrosPorPixel, h = w * (vb.h / vb.w || 1);
+  Object.assign(vb, { x: p.x - w / 2, y: p.y - h / 2, w, h });
+}
+defineExpose({ enquadrar, centralizar });
 </script>
 
 <template>
-  <div ref="caixa" class="mapa-caixa" :style="{ height: altura }">
-    <p v-if="!loja.mapa" class="mapa-vazio">Nenhum mapa importado ainda. Vá em <b>Mapa</b> e abra o SVG exportado pelo Editor cartográfico.</p>
+  <div ref="caixa" class="mapa-caixa" :class="{ cheio: altura === '100%' }" :style="{ height: altura }">
+    <p v-if="!loja.mapa" class="mapa-vazio"><slot name="vazio">Nenhum mapa importado ainda. Abra o menu e toque em <b>Importar mapa</b>.</slot></p>
     <template v-else>
       <svg ref="svgEl" class="mapa-svg" :class="{ escolher: modo === 'escolher' }" :viewBox="`${vb.x} ${vb.y} ${vb.w} ${vb.h}`"
            @pointerdown="baixo" @pointermove="move" @pointerup="cima" @pointercancel="cima" @wheel="roda">
@@ -117,6 +126,10 @@ defineExpose({ enquadrar });
             <circle :cx="p.x" :cy="p.y" :r="(p.id === destaque ? 11 : 8) * escala" :fill="p.cor" stroke="#fff" :stroke-width="2.5 * escala" />
             <text :x="p.x + 11 * escala" :y="p.y - 9 * escala" :font-size="12 * escala" font-weight="700" fill="#111" stroke="#fff" :stroke-width="3 * escala" paint-order="stroke">{{ p.codigo }}</text>
           </g>
+        </g>
+        <g v-if="posXY" pointer-events="none">
+          <circle :cx="posXY.x" :cy="posXY.y" :r="posXY.r" fill="#3b82f622" stroke="#3b82f6" :stroke-width="1.5 * escala" />
+          <circle :cx="posXY.x" :cy="posXY.y" :r="7 * escala" fill="#3b82f6" stroke="#fff" :stroke-width="3 * escala" />
         </g>
         <g v-if="marcadorXY" pointer-events="none">
           <circle :cx="marcadorXY.x" :cy="marcadorXY.y" :r="raioArea" fill="#16a34a22" stroke="#16a34a" :stroke-width="2 * escala" />
