@@ -80,6 +80,9 @@ function alternarGrade() {
   }
 }
 const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.mapa, loja.ovitrampas.filter((o) => o.ativa), loja.config.espacamentoM || ESPACAMENTO_M) : null));
+type ModoGrade = 'distribuicao' | 'indice' | 'maior';
+const modoGrade = ref<ModoGrade>((localStorage.getItem('ovitrampa-modo-grade') as ModoGrade) || 'distribuicao');
+function trocarModoGrade(m: ModoGrade) { modoGrade.value = m; try { localStorage.setItem('ovitrampa-modo-grade', m); } catch { /* sem armazenamento */ } }
 function sugestaoEscolhida(lat: number, lng: number) { escolhendo.value = true; pontoEscolhido(lat, lng); }
 
 // ---- onde eu estou ----
@@ -121,7 +124,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
   <template v-else>
     <main class="palco">
       <MapaSvg ref="mapa" altura="100%" :modo="escolhendo ? 'escolher' : 'ver'" :marcador="novoPonto" :destaque="alvo" :posicao="minhaPos"
-               :grade="grade" @abrir="tocouArmadilha" @escolher="pontoEscolhido" @sugestao="sugestaoEscolhida">
+               :grade="grade" :modo-grade="modoGrade" @abrir="tocouArmadilha" @escolher="pontoEscolhido" @sugestao="sugestaoEscolhida">
         <template #vazio>
           <span class="vazio-mapa"><Ic n="map" /><b>Comece importando o mapa da cidade</b>O mapa vem do Editor cartográfico (Menu → Exportar → SVG).
             <button class="principal" @click.stop="entrada?.click()"><Ic n="upload" /> Importar mapa</button></span>
@@ -134,10 +137,15 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       </div>
       <p v-if="aviso || msgMapa" class="nota" role="status">{{ aviso || msgMapa }}</p>
       <div v-if="grade && !escolhendo && !painel" class="grade-chip">
-        <b>Grade de {{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b>
-        <span><i class="q-ok" />{{ grade.resumo.comArmadilha }} de {{ grade.resumo.precisam }} quadrados com armadilha</span>
-        <span v-if="grade.resumo.faltando"><i class="q-falta" />faltam {{ grade.resumo.faltando }}: toque no <b>＋</b> tracejado</span>
-        <span v-if="grade.resumo.comExcesso"><i class="q-excesso" />{{ grade.resumo.comExcesso }} com armadilha a mais</span>
+        <div class="seg" role="radiogroup" aria-label="Como pintar a grade">
+          <button v-for="m in ([['distribuicao', 'Distribuição'], ['indice', 'Índice'], ['maior', 'Maior']] as const)" :key="m[0]" role="radio"
+                  :aria-checked="modoGrade === m[0]" :class="{ on: modoGrade === m[0] }" @click="trocarModoGrade(m[0])">{{ m[1] }}</button>
+        </div>
+        <span v-if="modoGrade === 'distribuicao'" class="gr-resumo"><b>{{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b> ·
+          <i class="q-ok" />{{ grade.resumo.comArmadilha }}/{{ grade.resumo.precisam }}
+          <template v-if="grade.resumo.faltando"> · <i class="q-falta" />faltam {{ grade.resumo.faltando }} (toque no ＋)</template>
+          <template v-if="grade.resumo.comExcesso"> · <i class="q-excesso" />{{ grade.resumo.comExcesso }} a mais</template></span>
+        <span v-else class="gr-resumo"><b>{{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b> · {{ modoGrade === 'indice' ? 'média de ovos do quadrado' : 'armadilha com mais ovos' }}</span>
       </div>
 
       <div class="fabs">

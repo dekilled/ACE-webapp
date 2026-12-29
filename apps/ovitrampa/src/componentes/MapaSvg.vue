@@ -17,8 +17,21 @@ const props = withDefaults(defineProps<{
   posicao?: { lat: number; lng: number; acc: number } | null;
   /** Grade de distribuição (quadrados de 400 m). */
   grade?: Grade | null;
-}>(), { grade: null, modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh', posicao: null });
+  /** Como pintar a grade: distribuição (falta/ok/excesso), índice (média de ovos) ou maior índice (pior armadilha do quadrado). */
+  modoGrade?: 'distribuicao' | 'indice' | 'maior';
+}>(), { grade: null, modoGrade: 'distribuicao', modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh', posicao: null });
 const emit = defineEmits<{ escolher: [lat: number, lng: number]; abrir: [id: string]; sugestao: [lat: number, lng: number] }>();
+/** Cor de cada quadrado nos modos de índice: média ou maior número de ovos das armadilhas dele no ciclo. */
+const corQuadrado = computed(() => {
+  if (!props.grade || props.modoGrade === 'distribuicao') return null;
+  return props.grade.quadrados.map((q) => {
+    if (!q.armadilhas.length) return null;
+    const v = q.armadilhas.map((id) => ovosNoCiclo(id, ciclo.value)).filter((n): n is number => n !== null);
+    if (!v.length) return { cor: COR_SEM_DADO, valor: null as number | null };
+    const valor = props.modoGrade === 'maior' ? Math.max(...v) : v.reduce((a, b) => a + b, 0) / v.length;
+    return { cor: corDe(valor), valor };
+  });
+});
 const COR_Q: Record<string, [string, string]> = { falta: ['#f59e0b22', '#f59e0b'], ok: ['#22c55e14', '#22c55e'], excesso: ['#ef444426', '#ef4444'], sem_quarteirao: ['none', '#9ca3af'] };
 
 const caixa = ref<HTMLDivElement | null>(null);
@@ -125,12 +138,14 @@ defineExpose({ enquadrar, centralizar });
         <g v-html="conteudo" />
         <g v-if="grade">
           <g v-for="(q, i) in grade.quadrados" :key="'q' + i">
-            <rect :x="q.x0" :y="q.y0" :width="q.x1 - q.x0" :height="q.y1 - q.y0" :fill="COR_Q[q.situacao]![0]" :stroke="COR_Q[q.situacao]![1]"
+            <rect v-if="corQuadrado" :x="q.x0" :y="q.y0" :width="q.x1 - q.x0" :height="q.y1 - q.y0" :fill="corQuadrado[i]?.cor ?? 'none'" fill-opacity=".45"
+                  :stroke="corQuadrado[i]?.cor ?? '#9ca3af'" :stroke-width="(corQuadrado[i] ? 2 : 1) * escala" :stroke-dasharray="corQuadrado[i] ? undefined : `${6 * escala} ${5 * escala}`" :opacity="corQuadrado[i] ? 1 : .5" pointer-events="none" />
+            <rect v-else :x="q.x0" :y="q.y0" :width="q.x1 - q.x0" :height="q.y1 - q.y0" :fill="COR_Q[q.situacao]![0]" :stroke="COR_Q[q.situacao]![1]"
                   :stroke-width="(q.situacao === 'sem_quarteirao' ? 1 : 2) * escala" :stroke-dasharray="q.situacao === 'sem_quarteirao' ? `${6 * escala} ${5 * escala}` : undefined" :opacity="q.situacao === 'sem_quarteirao' ? .5 : 1" pointer-events="none" />
-            <text :x="q.x0 + 6 * escala" :y="q.y0 + 15 * escala" :font-size="13 * escala" font-weight="800" :fill="COR_Q[q.situacao]![1]" stroke="#fff" :stroke-width="3 * escala" paint-order="stroke" pointer-events="none">{{ q.nome }}</text>
+            <text :x="q.x0 + 6 * escala" :y="q.y0 + 15 * escala" :font-size="13 * escala" font-weight="800" :fill="corQuadrado ? (corQuadrado[i]?.cor ?? '#6b7280') : COR_Q[q.situacao]![1]" stroke="#fff" :stroke-width="3 * escala" paint-order="stroke" pointer-events="none">{{ q.nome }}</text>
           </g>
           <g v-for="(q, i) in grade.quadrados" :key="'s' + i">
-            <g v-if="q.sugestao" :data-sug="i" style="cursor:pointer">
+            <g v-if="q.sugestao && !corQuadrado" :data-sug="i" style="cursor:pointer">
               <circle :cx="q.sugestao.xy.x" :cy="q.sugestao.xy.y" :r="14 * escala" fill="#fff8" stroke="#f59e0b" :stroke-width="2.5 * escala" :stroke-dasharray="`${4 * escala} ${3 * escala}`" />
               <path :d="`M${q.sugestao.xy.x - 7 * escala} ${q.sugestao.xy.y}H${q.sugestao.xy.x + 7 * escala}M${q.sugestao.xy.x} ${q.sugestao.xy.y - 7 * escala}V${q.sugestao.xy.y + 7 * escala}`" stroke="#b45309" :stroke-width="3 * escala" stroke-linecap="round" />
             </g>
