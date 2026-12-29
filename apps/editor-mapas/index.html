@@ -56,6 +56,7 @@ main{display:grid;grid-template-columns:74px minmax(0,1fr) 290px;min-height:0}
 body.pen #actbar button{min-height:56px;font-size:17px}
 #hint{position:absolute;left:12px;top:12px;background:rgba(20,23,29,.88);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px;font-size:13px;max-width:min(520px,calc(100% - 96px));pointer-events:none;display:flex;gap:8px;align-items:flex-start}
 #hint[hidden],body.semdicas #hint{display:none}
+body.podeMao #hint{top:62px!important}
 #hintX{pointer-events:auto;flex:none;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:13px;line-height:1;background:transparent;border-color:transparent;color:var(--mute)}
 #hintX:hover{color:var(--ink);border-color:var(--line)}
 body.semdicas .tip{display:none}
@@ -123,6 +124,14 @@ header{gap:8px}
 #nomeIn{font-size:17px;font-weight:600;max-width:46vw;padding:6px 8px}
 .fab.on{background:var(--acc2);border-color:var(--acc);color:#fff}
 .fab.trava{background:#3a2a0a;border-color:#f59e0b;color:#fbbf24}
+#camBar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;display:none;gap:2px;padding:4px;background:rgba(24,28,36,.94);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+body.podeMao #camBar{display:flex}
+#camBar button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--mute);padding:7px 11px;border-radius:12px;font-size:13px;font-weight:600;min-height:36px}
+#camBar button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#camBar button.on{background:var(--acc2);color:#fff}
+body.podeMao:not(.cam-rua) #svg [data-k="s"],body.podeMao:not(.cam-quadra) #svg [data-k="b"],body.podeMao:not(.cam-bairro) #svg [data-k="h"],body.podeMao:not(.cam-rio) #svg [data-k="w"]{pointer-events:none}
+body.podeMao:not(.cam-quadra) #gBlock{opacity:.6}
+#tools button[hidden]{display:none!important}
 #bMao{display:none}body.podeMao #bMao{display:flex}
 .fabs{position:absolute;right:12px;bottom:190px;display:flex;flex-direction:column;gap:10px;z-index:3}
 .fab{width:52px;height:52px;padding:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;background:rgba(34,39,49,.94);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.45);color:var(--ink)}
@@ -191,6 +200,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   body.menu #tools{display:none}
   .fabs{bottom:16px;right:10px}
   body.desenho .fabs{bottom:170px}
+  #camBar{top:8px;max-width:calc(100vw - 16px)}#camBar button{padding:7px 8px;font-size:12px}
   .fab{width:48px;height:48px}
   #bHelp{display:none}
   header{padding:6px 8px;gap:4px}
@@ -218,7 +228,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
   #tools button svg{width:22px;height:22px}
   #tools .tl{font-size:11px}
   #toolDots{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(130px + env(safe-area-inset-bottom,0px));display:none;gap:6px;pointer-events:none;z-index:7}
-  body.desenho #toolDots{display:flex}
+  body.desenho #toolDots{display:none}
+  #tools{justify-content:center!important}#tools .tfill{display:none!important}
   #toolDots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
   #toolDots i.on{background:var(--acc)}
   #tools button kbd{display:none}
@@ -326,6 +337,7 @@ body.claro #toolDots i{background:#c5ccd6}body.claro #toolDots i.on{background:v
     <div id="attr" style="display:none"></div>
     <div id="loupe"><svg><g id="loupeG"><use href="#world"/></g></svg></div>
     <div id="actbar"><button id="aUndo" title="Remover último ponto">Desfazer ponto</button><button id="aOk" class="ok">Concluir</button><button id="aCancel">Cancelar</button></div>
+    <div id="camBar" role="tablist" aria-label="Camada que você está editando"></div>
     <div class="fabs"><button id="bMao" class="fab" title="Mover o mapa sem largar o desenho" data-tip="Mão: enquanto ligada, arrastar só move o mapa. O desenho pela metade continua esperando." aria-pressed="false"><i data-ic="hand"></i><span>Mover</span></button><button id="bTrava" class="fab" title="Travar o que já está desenhado" data-tip="Cadeado: trava ruas, quadras e bairros. Arrastar não move mais o desenho, só o mapa." aria-pressed="false"><i data-ic="unlock"></i><span>Livre</span></button><button id="bLocate" class="fab" title="Ir para onde eu estou (GPS)" data-tip="Mostrar onde você está agora (GPS)" hidden><i data-ic="locate"></i></button></div>
     <div id="zoombar"><button id="zIn" title="Aproximar (+)">+</button><button id="zOut" title="Afastar (−)">−</button><button id="zFit" title="Enquadrar tudo (0)" style="font-size:14px">⤢</button></div>
   </div>
@@ -592,6 +604,7 @@ function autoNumber(){
   bs.forEach((o,i)=>o.b.num=i+1);S.nextNum=bs.length+1;all();save();toast('Numeração sequencial aplicada');
 }
 const hoodOf=pt=>S.hoods.find(h=>inPoly(pt,h.pts));
+const hoodDoQ=b=>(b.hood&&S.hoods.find(h=>h.id===b.hood))||hoodOf(centroid(b.pts));
 
 /* ---------- render ---------- */
 const svg=$('#svg'),world=$('#world');
@@ -764,7 +777,7 @@ function renderMap(){
   $('#gHname').innerHTML=S.hoods.map(h=>{const c=centroid(h.pts);return `<text class="hname" x="${f(c.x)}" y="${f(c.y)}" fill="${esc(h.color)}">${esc(h.name)}</text>`;}).join('');
   // quarteirões
   $('#gBlock').style.display=S.layers.block?'':'none';
-  $('#gBlock').innerHTML=S.blocks.map(b=>{const c=centroid(b.pts),h=hoodOf(c);const d='M'+b.pts.map(p=>p.x+' '+p.y).join('L')+'Z';
+  $('#gBlock').innerHTML=S.blocks.map(b=>{const c=centroid(b.pts),h=hoodDoQ(b);const d='M'+b.pts.map(p=>p.x+' '+p.y).join('L')+'Z';
     return `<path d="${d}" fill="${h?esc(h.color):'#d9cdb4'}" fill-opacity="${h?.45:.55}" stroke="none" data-k="b" data-id="${b.id}" style="cursor:pointer"/>`;}).join('');
   $('#gNum').style.display=S.layers.num&&S.layers.block?'':'none';
   $('#gNum').innerHTML=S.blocks.filter(b=>b.num!=null&&b.num!=='').map(b=>{const c=centroid(b.pts);return `<text class="num" x="${f(c.x)}" y="${f(c.y)}">${esc(b.num)}</text>`;}).join('');
@@ -836,7 +849,7 @@ function renderMap(){
 function renderEdit(){
   const k=view.k;let h='',topo='';
   // com quarteirão, bairro ou córrego selecionado, as bolinhas dele ficam por cima de tudo e as das ruas somem
-  const temAlca=(sel?.k==='b'&&S.blocks.find(o=>o.id===sel.id)?.manual&&tool==='select')||sel?.k==='h'||sel?.k==='w';
+  const temAlca=(sel?.k==='b'&&tool==='select')||sel?.k==='h'||sel?.k==='w'||camada!=='rua';
   const rA=(touchUI()?9:6)*(penMode?1.4:1)/k;
   const vis=(pts,id)=>{const n=pts.length,min=(touchUI()?34:24)/k;
     if(n<=4){alcaVis[id]=[...Array(n).keys()];return alcaVis[id];}
@@ -856,13 +869,13 @@ function renderEdit(){
     return h;};
   if(sel?.k==='s'){const s=S.streets.find(o=>o.id===sel.id);if(s)for(const o of groupOf(s))h+=`<path class="st-sel" d="${sPath(o)}" stroke-width="${o.w+8}" opacity="${o===s?.45:.25}" pointer-events="none"/>`;}
   if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(b){h+=`<path d="M${b.pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="none" stroke="#a98bff" stroke-width="${3/k}" pointer-events="none"/>`;
-    if(b.manual&&tool==='select'){const vv=vis(b.pts,b.id);topo+=meios(b.pts,'bm',b.id);topo+=vv.map(i=>{const p=b.pts[i];return `<circle class="nd alca" cx="${p.x}" cy="${p.y}" r="${rA}" stroke-width="${2.5/k}" data-k="bp" data-id="${b.id}" data-i="${i}"/>`;}).join('');}}}
+    if(tool==='select'&&camada==='quadra'){const vv=vis(b.pts,b.id);topo+=meios(b.pts,'bm',b.id);topo+=vv.map(i=>{const p=b.pts[i];return `<circle class="nd alca" cx="${p.x}" cy="${p.y}" r="${rA}" stroke-width="${2.5/k}" data-k="bp" data-id="${b.id}" data-i="${i}"/>`;}).join('');}}}
   if(sel?.k==='w'){const w=(S.waters||[]).find(o=>o.id===sel.id);if(w)h+=`<path d="${pathD(w.pts,true)}" fill="none" stroke="#a98bff" stroke-width="${w.w+8}" stroke-linecap="round" opacity=".35" pointer-events="none"/>`+
     '';if(w)topo+=w.pts.map((p,i)=>`<circle class="nd alca" cx="${p.x}" cy="${p.y}" r="${rA}" stroke-width="${2.5/k}" data-k="wp" data-id="${w.id}" data-i="${i}"/>`).join('');}
   if(sel?.k==='h'){const o=S.hoods.find(o=>o.id===sel.id);if(o)h+=`<path d="M${o.pts.map(p=>p.x+' '+p.y).join('L')}Z" fill="none" stroke="#a98bff" stroke-width="${3/k}" pointer-events="none"/>`+
     '';if(o){const vv=vis(o.pts,o.id);topo+=meios(o.pts,'hm',o.id);topo+=vv.map(i=>{const p=o.pts[i];return `<circle class="nd alca" cx="${p.x}" cy="${p.y}" r="${rA}" stroke-width="${2.5/k}" data-k="hp" data-id="${o.id}" data-i="${i}"/>`;}).join('');}}
   // área de toque generosa nas ruas (dedo não precisa acertar a linha fina)
-  if(tool==='select'||tool==='erase'){const hw=(touchUI()?18:12)/k;for(const s of S.streets)h+=`<path d="${sPath(s)}" fill="none" stroke="transparent" stroke-width="${Math.max(s.w,hw)}" stroke-linecap="round" pointer-events="stroke" data-k="s" data-id="${s.id}"/>`;}
+  if((tool==='select'||tool==='erase')&&camada==='rua'){const hw=(touchUI()?18:12)/k;for(const s of S.streets)h+=`<path d="${sPath(s)}" fill="none" stroke="transparent" stroke-width="${Math.max(s.w,hw)}" stroke-linecap="round" pointer-events="stroke" data-k="s" data-id="${s.id}"/>`;}
   // nós
   if((tool==='select'&&!temAlca)||tool==='street'){
     const cnt={};S.streets.forEach(s=>s.nodes.forEach(n=>cnt[n]=(cnt[n]||0)+1));
@@ -954,6 +967,17 @@ function medianPaths(s,at){
 function isEnd(id){return S.streets.some(s=>s.nodes[0]===id||s.nodes[s.nodes.length-1]===id);}
 
 /* ---------- ferramentas ---------- */
+const CAMADAS={rua:{t:'Ruas',tools:['select','street','geo','erase'],ic:'M3 18l6-9 6 5 6-9'},quadra:{t:'Quadras',tools:['select','block','number','erase'],ic:'M4 5h16v14H4z'},
+  bairro:{t:'Bairros',tools:['select','hood','erase'],ic:'M4 7l7-4 9 5-2 11-12 1z'},rio:{t:'Rio',tools:['select','water','erase'],ic:'M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0'}};
+const CAM_DA={street:'rua',geo:'rua',block:'quadra',number:'quadra',hood:'bairro',water:'rio'};
+let camada=localStorage.getItem('editor-camada')||'rua';if(!CAMADAS[camada])camada='rua';
+function setCamada(c,manterTool){if(!CAMADAS[c])return;const mudou=c!==camada;camada=c;try{localStorage.setItem('editor-camada',c);}catch{}
+  if(mudou){if(draw.length)finishDraw();sel=null;}
+  for(const k in CAMADAS)document.body.classList.toggle('cam-'+k,k===c);
+  document.querySelectorAll('#camBar button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));
+  document.querySelectorAll('#tools button').forEach(b=>{b.hidden=b.dataset.t!=='pan'&&!CAMADAS[c].tools.includes(b.dataset.t);});
+  if(!manterTool&&tool!=='pan'&&!CAMADAS[c].tools.includes(tool))setTool('select');
+  if(mudou){renderEdit();renderProps();renderList();}}
 let travado=localStorage.getItem('editor-travado')==='1',soMover=false,alcaVis={},hintT=null,ultimaFerramenta='select';
 // move o ponto arrastado e, entre ele e as bolinhas visíveis vizinhas, os pontos escondidos acompanham aos poucos
 function moverSuave(pts,d,q){const n=pts.length,i=d.i;if(!d.orig||d.orig.length!==n){pts[i]={x:f(q.x),y:f(q.y)};return;}
@@ -987,7 +1011,7 @@ $('#tools').innerHTML=TOOLS.map(t=>`<button data-t="${t.id}" title="${t.name} ($
 $('#tools').insertAdjacentHTML('beforeend','<span class="tfill" aria-hidden="true"></span>'.repeat((5-(TOOLS.length-1)%5)%5));
 function touchUI(){return matchMedia('(pointer:coarse)').matches;}
 const forMouse=x=>touchUI()?x:x.replace(/\bToque\b/g,'Clique').replace(/\btoque\b/g,'clique').replace(/Dois dedos \(ou a rodinha do mouse\)/,'A rodinha do mouse');
-function setTool(t){if(draw.length&&t!==tool)finishDraw();tool=t;if(t!=='pan')ultimaFerramenta=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));showToolPage(t);toolPages();syncNav4();
+function setTool(t){if(draw.length&&t!==tool)finishDraw();tool=t;if(t!=='pan')ultimaFerramenta=t;if(CAM_DA[t]&&CAM_DA[t]!==camada&&typeof setCamada==='function')setCamada(CAM_DA[t],true);document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));showToolPage(t);toolPages();syncNav4();
   const T=TOOLS.find(o=>o.id===t);$('#fTool').textContent=T.name;clearTimeout(hintT);$('#hint').classList.remove('gone');if(matchMedia('(max-width:700px),(max-height:520px)').matches)hintT=setTimeout(()=>$('#hint').classList.add('gone'),4000);
   const dica=forMouse(t==='geo'&&isLive()?'Toque em qualquer lugar para ver a coordenada (latitude e longitude).':T.hint)+(penMode&&['street','hood','water','block'].includes(t)?' Modo S Pen: encoste a caneta, ajuste com a lupa e levante para marcar. Dedo arrasta; dois dedos dão zoom.':'');$('#hintTx').textContent=dica;$('#hint').hidden=hiddenTips.includes(t);svg.style.cursor=t==='pan'?'grab':t==='select'?'default':'crosshair';renderEdit();renderProps();}
 // páginas da barra de ferramentas no celular (5 por vez)
@@ -1082,6 +1106,7 @@ svg.addEventListener('pointerdown',e=>{
     if(k==='n'){sel={k:'n',id};snapshot();drag={node:id,moved:false};renderEdit();renderProps();return;}
     if(k==='hp'){snapshot();drag={hp:id,i:+t.dataset.i,orig:S.hoods.find(o=>o.id===id).pts.map(p=>({...p})),viz:t.dataset.meio?[...(alcaVis[id]||[]),+t.dataset.i].sort((a,b)=>a-b):alcaVis[id]};return;}
     const comMeio=(v,i)=>t.dataset.meio?[...(v||[]),i].sort((a,b)=>a-b):v;
+    if(k==='bp'||k==='bm'){const qb=S.blocks.find(o=>o.id===id);if(qb&&!qb.manual){qb.manual=true;toast('Quarteirão solto das ruas: agora ele é ajustado à mão');}}
     if(k==='bp'){snapshot();drag={bp:id,i:+t.dataset.i,orig:S.blocks.find(o=>o.id===id).pts.map(p=>({...p})),viz:comMeio(alcaVis[id],+t.dataset.i)};return;}
     if(k==='bm'||k==='hm'){snapshot();const o=(k==='bm'?S.blocks:S.hoods).find(x=>x.id===id),i=+t.dataset.i,a=o.pts[i],b=o.pts[(i+1)%o.pts.length];
       o.pts.splice(i+1,0,{x:f((a.x+b.x)/2),y:f((a.y+b.y)/2)});drag=k==='bm'?{bp:id,i:i+1}:{hp:id,i:i+1};renderEdit();drag.orig=o.pts.map(p=>({...p}));drag.viz=alcaVis[id];return;}
@@ -1220,9 +1245,10 @@ function renderProps0(){
       field(`Largura: <b id="pWv">${s.w}</b> px`,`<input type="range" id="pW" min="2" max="30" value="${s.w}">`)+
       `<p class="mute tip">A curva passa exatamente pelos pontos, então os cruzamentos não saem do lugar.</p>
        <div class="acts"><button class="ib" id="pRev" data-tip="Inverter o sentido da rua">${ic('swap')}<span>Inverter</span></button><button class="ib" id="pDef" data-tip="Usar o tipo, a cor e a largura desta rua nas próximas">${ic('star')}<span>Padrão</span></button><button class="ib danger" id="pDel" data-tip="Apagar esta rua (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
-  }else if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(!b){sel=null;return renderProps();}const ho=hoodOf(centroid(b.pts));
+  }else if(sel?.k==='b'){const b=S.blocks.find(o=>o.id===sel.id);if(!b){sel=null;return renderProps();}const ho=hoodDoQ(b);
     h=field('Número do quarteirão',`<input type="text" id="pNum" value="${esc(b.num??'')}" inputmode="numeric">`)+
-      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · desenhado à mão: arraste os pontos para ajustar":""}</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este quarteirão (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
+      field('Bairro',`<select id="pHood"><option value="">Pela posição${(()=>{const a=hoodOf(centroid(b.pts));return a?' ('+esc(a.name)+')':''})()}</option>${S.hoods.map(o=>`<option value="${o.id}"${b.hood===o.id?' selected':''}>${esc(o.name||'Sem nome')}</option>`).join('')}</select>`)+
+      `<p class="mute">Bairro: ${ho?esc(ho.name):'nenhum'} · Área: ${Math.round(Math.abs(area(b.pts)))} u²${b.manual?" · ajustado à mão: arraste as bolinhas":" · feito pelas ruas: arrastar uma bolinha solta ele das ruas"}</p><div class="acts"><button class="ib danger" id="pDel" data-tip="Apagar este quarteirão (dá para desfazer)">${ic('trash')}<span>Apagar</span></button></div>`;
   }else if(sel?.k==='w'){const w=(S.waters||[]).find(x=>x.id===sel.id);if(!w){sel=null;return renderProps();}
     h=field('Nome',`<input type="text" id="pName" value="${esc(w.name)}" placeholder="Ex.: Córrego do Cedro">`)+waterChips(w.kind)+
       field(`Largura: <b id="pWwv">${w.w}</b> px`,`<input type="range" id="pWw" min="1" max="40" value="${w.w}">`)+
@@ -1274,6 +1300,7 @@ P_.addEventListener('input',e=>{
   if(id==='pName'&&o){if(sel.k==='s'&&selGroup.length)selGroup.forEach(id=>{const x=S.streets.find(q=>q.id===id);if(x)x.name=t.value;});else o.name=t.value;renderMap();renderList();}
   if(id==='pColor'&&o){o.color=t.value;renderMap();}
   if(id==='pW'&&s){s.w=+t.value;$('#pWv').textContent=s.w;renderMap();renderEdit();}
+  if(id==='pHood'&&b){snapshot();b.hood=t.value||undefined;renderMap();renderProps();save();return;}
   if(id==='pNum'&&b){b.num=t.value.trim()===''?null:t.value.trim();renderMap();}
   if(id==='pNext'){S.nextNum=Math.max(1,+t.value||1);}
   if(id==='dColor')S.def.color=t.value;
@@ -1507,7 +1534,7 @@ function geoFeatures(){const F=geoFit();if(!F){toast('Georreferencie primeiro: f
   streetGroups().forEach(g=>{const ch=chainOf(g),pls=ch?[chainPoly(ch)]:g.map(polyOf),name=(g[0].name||'').trim();
     out.push({camada:'ruas',props:{nome:name,tipos:g.map(x=>x.type||'rua').join(',')},geom:pls.length===1?{type:'LineString',coordinates:L(pls[0])}:{type:'MultiLineString',coordinates:pls.map(L)}});});
   (S.waters||[]).forEach(w=>out.push({camada:'hidrografia',props:{nome:w.name||'',tipo:w.kind},geom:{type:'LineString',coordinates:L(waterPoly(w))}}));
-  S.blocks.forEach(b=>{const c=centroid(b.pts),ho=hoodOf(c),cl=F.toLL(c.x,c.y);
+  S.blocks.forEach(b=>{const c=centroid(b.pts),ho=hoodDoQ(b),cl=F.toLL(c.x,c.y);
     out.push({camada:'quarteiroes',props:{numero:b.num??null,bairro:ho?ho.name:null,centro_lat:+cl.lat.toFixed(7),centro_lon:+cl.lon.toFixed(7)},geom:{type:'Polygon',coordinates:[ring(b.pts)]}});});
   S.hoods.forEach(h=>out.push({camada:'bairros',props:{nome:h.name,cor:h.color},geom:{type:'Polygon',coordinates:[ring(h.pts)]}}));
   return {F,out};}
@@ -1575,7 +1602,7 @@ function exportSVG(){
   // dados limpos para outros apps (invisíveis no desenho): quarteirões, bairros e córregos com atributos
   const LL=(x,y)=>{if(!F)return '';const o=F.toLL(x,y);return ` data-lat="${o.lat.toFixed(7)}" data-lon="${o.lon.toFixed(7)}"`;};
   const poly=pts=>'M'+pts.map(q=>f(q.x)+' '+f(q.y)).join('L')+'Z';
-  const centros='<g id="dados" display="none">\n<g id="dados-quarteiroes">'+S.blocks.map(b=>{const c=centroid(b.pts),ho=hoodOf(c);
+  const centros='<g id="dados" display="none">\n<g id="dados-quarteiroes">'+S.blocks.map(b=>{const c=centroid(b.pts),ho=hoodDoQ(b);
       return `<path id="quarteirao-${esc(b.id)}" d="${poly(b.pts)}" data-numero="${esc(b.num??'')}" data-bairro="${esc(ho?ho.name:'')}" data-manual="${b.manual?1:0}" data-cx="${f(c.x)}" data-cy="${f(c.y)}"${LL(c.x,c.y)}/>`;}).join('')+'</g>\n'+
     '<g id="dados-bairros">'+S.hoods.map(h=>{const c=centroid(h.pts);return `<path id="bairro-${esc(h.id)}" d="${poly(h.pts)}" data-nome="${esc(h.name)}" data-cor="${esc(h.color)}"${LL(c.x,c.y)}/>`;}).join('')+'</g>\n'+
     '<g id="dados-hidrografia">'+(S.waters||[]).map(w=>`<path id="agua-${esc(w.id)}" d="M${waterPoly(w).map(q=>f(q.x)+' '+f(q.y)).join('L')}" data-nome="${esc(w.name||'')}" data-tipo="${esc(w.kind)}"/>`).join('')+'</g>\n</g>\n';
@@ -1614,6 +1641,9 @@ function setPen(on){penMode=on;document.body.classList.toggle('pen',on);$('#bPen
 $('#bPen').onclick=()=>{setPen(!penMode);toast(penMode?'Modo S Pen: a caneta desenha, o dedo arrasta e dá zoom':'Modo S Pen desligado');};
 try{$('#exFrame').checked=!!localStorage.getItem('editor-cartografico-frame');}catch{}
 $('#exFrame').onchange=e=>{try{localStorage.setItem('editor-cartografico-frame',e.target.checked?'1':'');}catch{}toast(e.target.checked?'Exportação no enquadramento da imagem':'Exportação ao redor das ruas');};
+$('#camBar').innerHTML=Object.entries(CAMADAS).map(([k,o])=>`<button data-c="${k}" role="tab" title="Editar a camada ${o.t}: as outras ficam travadas"><svg viewBox="0 0 24 24"><path d="${o.ic}"/></svg><span>${o.t}</span></button>`).join('');
+$('#camBar').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;setCamada(b.dataset.c);toast('Editando '+CAMADAS[b.dataset.c].t.toLowerCase()+': o resto está travado');};
+setCamada(camada,true);
 $('#bTrava').onclick=()=>{travado=!travado;try{localStorage.setItem('editor-travado',travado?'1':'');}catch{}syncTrava();toast(travado?'Desenho travado: arrastar só move o mapa':'Desenho livre: dá para arrastar as bolinhas');};
 $('#bMao').onclick=()=>{soMover=!soMover;hideLoupe();pending=null;syncTrava();toast(soMover?'Mão ligada: arraste para procurar. Toque de novo para continuar desenhando':'Mão desligada: pode continuar o desenho');};
 $('#n4Mover').onclick=()=>{if(draw.length)finishDraw();setTool('pan');};
