@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { validarCiclo, cicloDe } from '@ovitrampa/core';
 import { loja, salvarConfig, exportarBackup, importarBackup, marcarBackupFeito, agentesAtivos, cadastrarAgente, alterarAgente, definirAgenteAtual } from '../dados/loja';
 import { dataBR, hojeISO } from '../util';
@@ -10,6 +10,8 @@ const ATALHOS = [
   { t: '15 dias', d: '10 ciclos/ano', u: 'dias', q: 15 }, { t: 'Mensal', d: '1 mês', u: 'meses', q: 1 },
 ] as const;
 const atalho = (a: (typeof ATALHOS)[number]) => { f.ciclo.unidade = a.u; f.ciclo.quantidade = a.q; };
+const cicloMudou = computed(() => f.ciclo.unidade !== loja.config.ciclo.unidade || f.ciclo.quantidade !== loja.config.ciclo.quantidade || f.ciclo.inicio !== loja.config.ciclo.inicio);
+const temColetas = computed(() => loja.visitas.some((v) => v.tipo === 'coleta'));
 const msg = ref(''), erro = ref('');
 const entrada = ref<HTMLInputElement | null>(null);
 const novoNome = ref(''), novaFuncao = ref<'agente' | 'laboratorio' | 'coordenacao'>('agente');
@@ -58,6 +60,7 @@ async function restaurar(e: Event) {
   erro.value = ''; msg.value = '';
   try {
     const r = await importarBackup(await arq.text());
+    Object.assign(f, { ...loja.config, ciclo: { ...loja.config.ciclo } }); // a cópia pode ter trazido os ajustes
     msg.value = `Cópia juntada: ${r.novos} registro(s) novo(s), ${r.atualizados} atualizado(s). Nada foi apagado.`;
   } catch (er) { erro.value = (er as Error).message; }
 }
@@ -121,6 +124,8 @@ async function restaurar(e: Event) {
       <label>Primeiro dia do ciclo 1<input v-model="f.ciclo.inicio" type="date"></label>
       <p class="dica">Com isso, o ciclo de hoje vai de {{ dataBR(cicloDe(hojeISO(), f.ciclo.quantidade >= 1 && f.ciclo.inicio ? f.ciclo : loja.config.ciclo).inicio) }}
         a {{ dataBR(cicloDe(hojeISO(), f.ciclo.quantidade >= 1 && f.ciclo.inicio ? f.ciclo : loja.config.ciclo).fim) }}.</p>
+      <p v-if="cicloMudou && temColetas" class="aviso-ciclo">Atenção: já existem coletas registradas. Mudar a duração ou o início do ciclo reorganiza todo o histórico
+        (as coletas passam a cair em outros ciclos e os índices antigos mudam). Combine com a coordenação antes de salvar.</p>
       <label>A palheta deve ser recolhida em até (dias)<input v-model.number="f.prazoPalhetaDias" type="number" min="1"></label>
       <p class="dica">A norma recomenda a troca da palheta <b>5 dias</b> depois da instalação, sem passar do prazo (a armadilha pode virar criadouro).</p>
       <h3>Grade de distribuição</h3>

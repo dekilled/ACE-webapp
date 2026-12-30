@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { corDe, variacao, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, resumirEspecies, TIPOS_IMOVEL, type TipoImovel, type TipoAlerta } from '@ovitrampa/core';
 import GraficoIndices from '../componentes/GraficoIndices.vue';
 import MiniGrafico from '../componentes/MiniGrafico.vue';
-import { armadilhasParaAgir, ciclosComDados, serieDeIndices, ovitrampa, nomeBairro as nomeDoBairro, loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo, coletasNoCiclo, leiturasAguardandoIdentificacao, agenteAtual } from '../dados/loja';
+import { paraColetarHoje, armadilhasParaAgir, ciclosComDados, serieDeIndices, ovitrampa, nomeBairro as nomeDoBairro, loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo, coletasNoCiclo, leiturasAguardandoIdentificacao, agenteAtual } from '../dados/loja';
 import { dataBR, fmtNum, hojeISO } from '../util';
 
 const emit = defineEmits<{ ir: [aba: string]; ver: [id: string] }>();
@@ -20,7 +20,7 @@ const filtroBairro = ref(''), filtroTipo = ref<TipoImovel | ''>('');
 const todosCiclos = computed(() => ciclosComDados());
 const ciclosPeriodo = computed(() => {
   if (periodo.value === 'tudo') return todosCiclos.value;
-  const dias = periodo.value === '6m' ? 182 : 365, corte = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
+  const dias = periodo.value === '6m' ? 182 : 365, corte = hojeISO(new Date(Date.now() - dias * 86_400_000));
   return todosCiclos.value.filter((c) => c.fim >= corte);
 });
 const bairrosHist = computed(() => [...new Set(loja.ovitrampas.map((o) => nomeDoBairro(o.bairroId)).filter(Boolean))].sort());
@@ -34,11 +34,12 @@ const ind = computed(() => indicesDoCiclo(ciclo.value));
 const indAnt = computed(() => indicesDoCiclo(anterior.value).geral);
 const ehAtual = computed(() => indice.value === cicloAtual().indice);
 
-const vencidas = computed(() => loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && (vencimentoDaPalheta(o.id) ?? '9') < hojeISO()).length);
+const vencidas = computed(() => paraColetarHoje().filter((o) => (vencimentoDaPalheta(o.id) ?? '9') < hojeISO()).length);
 const aContar = computed(() => coletasAguardandoContagem().length);
 const diasSemBackup = computed(() => (loja.ultimoBackup ? Math.floor((Date.now() - new Date(loja.ultimoBackup).getTime()) / 86_400_000) : null));
 const temDados = computed(() => loja.visitas.length > 0);
-const pendentes = computed(() => { const c = cicloAtual(); return loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && !coletasNoCiclo(o.id, c).length).length; });
+// para coletar = palheta que já deve ser recolhida hoje ou está atrasada (pela agenda), e não toda armadilha sem coleta no ciclo
+const pendentes = computed(() => paraColetarHoje().length);
 const aIdentificar = computed(() => leiturasAguardandoIdentificacao().length);
 
 const especies = computed(() => {

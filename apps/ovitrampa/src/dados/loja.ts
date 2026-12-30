@@ -197,31 +197,63 @@ export function agendaDe(ovId: string): [PassoAgenda, PassoAgenda] | null {
 /** Quando a palheta atual precisa ser recolhida (pela agenda: no ciclo atual, ou no próximo se já foi recolhida). */
 export function vencimentoDaPalheta(ovId: string): string | null {
   const a = agendaDe(ovId);
-  return a ? (a.find((p) => p.acao === 'recolher')?.data ?? null) : null;
+  return a ? (a.find((p) => p.acao !== 'por_palheta')?.data ?? null) : null;
+}
+
+/** Instalações de uma armadilha que estiveram ativas em algum momento do ciclo (a mais recente primeiro). */
+function instalacoesNoCiclo(ovId: string, c: Ciclo): Instalacao[] {
+  return loja.instalacoes.filter((i) => i.ovitrampaId === ovId && i.dataInstalacao.slice(0, 10) <= c.fim && (!i.dataFim || i.dataFim.slice(0, 10) >= c.inicio))
+    .sort((a, b) => b.dataInstalacao.localeCompare(a.dataInstalacao));
+}
+
+/** Armadilhas ativas cuja palheta já deve ser recolhida (hoje ou atrasada), pela agenda. */
+export function paraColetarHoje(): Ovitrampa[] {
+  const hoje = hojeISO();
+  return loja.ovitrampas.filter((o) => { if (!o.ativa) return false; const a = agendaDe(o.id); return !!a && a[0].acao !== 'por_palheta' && a[0].data <= hoje; });
 }
 
 /** Armadilhas que estavam instaladas em algum momento do ciclo. */
 function armadilhasDoCiclo(c: Ciclo): Ovitrampa[] {
-  return loja.ovitrampas.filter((o) => loja.instalacoes.some((i) =>
-    i.ovitrampaId === o.id && i.dataInstalacao.slice(0, 10) <= c.fim && (!i.dataFim || i.dataFim.slice(0, 10) >= c.inicio)));
+  return loja.ovitrampas.filter((o) => instalacoesNoCiclo(o.id, c).length > 0);
 }
 
 export interface AmostraDoCiclo extends Amostra { ovitrampaId: string; bairro: string; quarteirao: string; visitaId?: string; tipoImovel?: TipoImovel }
 
-/** Uma amostra por coleta no ciclo; armadilha sem coleta no ciclo entra como "pendente" (nunca como zero). */
+/**
+ * Uma amostra por coleta no ciclo; armadilha sem coleta no ciclo entra como "pendente" (nunca como zero).
+ * Bairro, quarteirão e tipo de imóvel são os da instalação daquela época: se a armadilha mudou de casa, o histórico fica onde foi colhido.
+ * Armadilha retirada no ciclo (desativada) sem nenhuma coleta conta como "sem dado", e não como pendente para sempre.
+ */
 export function amostrasDoCiclo(c: Ciclo): AmostraDoCiclo[] {
   const out: AmostraDoCiclo[] = [];
   for (const o of armadilhasDoCiclo(c)) {
-    const base = { ovitrampaId: o.id, bairro: nomeBairro(o.bairroId), quarteirao: o.quarteirao, tipoImovel: instalacaoAtual(o.id)?.tipoImovel };
+    const insts = instalacoesNoCiclo(o.id, c);
+    const local = (i: Instalacao | undefined) => ({ ovitrampaId: o.id, bairro: nomeBairro(i?.bairroId ?? o.bairroId), quarteirao: i?.quarteirao || o.quarteirao, tipoImovel: i?.tipoImovel });
     const coletas = coletasNoCiclo(o.id, c);
-    if (!coletas.length) { out.push({ ...base, estado: 'pendente', ovos: null }); continue; }
-    for (const v of coletas) out.push({ ...base, visitaId: v.id, ...amostraDe(v, leituraDe(v.id)) });
+    if (!coletas.length) {
+      const retirada = insts.every((i) => i.dataFim && i.dataFim.slice(0, 10) <= c.fim) && !instalacaoAtual(o.id);
+      out.push({ ...local(insts[0]), estado: retirada ? 'sem_dado' : 'pendente', ovos: null });
+      continue;
+    }
+    for (const v of coletas) out.push({ ...local(loja.instalacoes.find((i) => i.id === v.instalacaoId) ?? insts[0]), visitaId: v.id, ...amostraDe(v, leituraDe(v.id)) });
   }
   return out;
 }
 
+/** Junta as amostras de uma mesma armadilha no ciclo (duas coletas no mesmo ciclo contam como UMA armadilha examinada, com a soma dos ovos). */
+export function porArmadilha(amostras: AmostraDoCiclo[]): AmostraDoCiclo[] {
+  const m = new Map<string, AmostraDoCiclo[]>();
+  for (const a of amostras) (m.get(a.ovitrampaId) ?? m.set(a.ovitrampaId, []).get(a.ovitrampaId)!).push(a);
+  return [...m.values()].map((as) => {
+    const ex = as.filter((a) => a.estado === 'examinada'), ult = as[as.length - 1]!;
+    if (ex.length) return { ...ult, estado: 'examinada' as const, ovos: ex.reduce((s, a) => s + (a.ovos ?? 0), 0) };
+    if (as.some((a) => a.estado === 'pendente')) return { ...ult, estado: 'pendente' as const, ovos: null };
+    return { ...ult, estado: 'sem_dado' as const, ovos: null };
+  });
+}
+
 export function indicesDoCiclo(c: Ciclo): { geral: Indices; porBairro: Map<string, Indices> } {
-  const a = amostrasDoCiclo(c);
+  const a = porArmadilha(amostrasDoCiclo(c));
   return { geral: calcularIndices(a), porBairro: indicesPorGrupo(a, (x) => x.bairro || 'Sem bairro') };
 }
 
@@ -254,7 +286,7 @@ export function seriesDasArmadilhas(ciclos: Ciclo[]): Map<string, PontoSerie[]> 
     for (const [id, as] of porOv) {
       const ex = as.filter((a) => a.estado === 'examinada');
       const p: PontoSerie = ex.length ? { ciclo: c.indice, estado: 'examinada', ovos: ex.reduce((s, a) => s + (a.ovos ?? 0), 0) }
-        : as.some((a) => a.estado === 'sem_dado') ? { ciclo: c.indice, estado: 'sem_dado', ovos: null } : { ciclo: c.indice, estado: 'pendente', ovos: null };
+        : as.some((a) => a.estado === 'pendente') ? { ciclo: c.indice, estado: 'pendente', ovos: null } : { ciclo: c.indice, estado: 'sem_dado', ovos: null };
       (m.get(id) ?? m.set(id, []).get(id)!).push(p);
     }
   }
@@ -282,7 +314,7 @@ export function alertasOndeAgir(): AlertaArmadilha[] {
 
 /** Índices de cada ciclo, com filtro opcional (bairro, tipo de imóvel). */
 export function serieDeIndices(ciclos: Ciclo[], filtro?: (a: AmostraDoCiclo) => boolean): { ciclo: Ciclo; ind: Indices }[] {
-  return ciclos.map((c) => ({ ciclo: c, ind: calcularIndices(filtro ? amostrasDoCiclo(c).filter(filtro) : amostrasDoCiclo(c)) }));
+  return ciclos.map((c) => { const a = porArmadilha(amostrasDoCiclo(c)); return { ciclo: c, ind: calcularIndices(filtro ? a.filter(filtro) : a) }; });
 }
 
 // ---------- ações de preenchimento ----------
@@ -319,6 +351,7 @@ export function validarNovaArmadilha(d: DadosNovaArmadilha): string[] {
   if (!d.bairro.trim()) erros.push('Informe o bairro.');
   if (!d.quarteirao.trim()) erros.push('Informe o quarteirão.');
   if (!d.agente.trim()) erros.push('Informe o agente.');
+  if (d.dataInstalacao && d.dataInstalacao.slice(0, 10) > hojeISO()) erros.push('A data da instalação não pode ser no futuro.');
   erros.push(...validarInstalacao({
     endereco: d.endereco, moradorNome: d.moradorNome, dataInstalacao: d.dataInstalacao,
     termo: { assinado: d.termoAssinado, data: d.termoAssinado ? d.termoData || undefined : undefined },
@@ -336,7 +369,7 @@ export async function cadastrarArmadilha(d: DadosNovaArmadilha): Promise<Ovitram
     lat: d.lat!, lng: d.lng!, ativa: true,
   } as Ovitrampa);
   const inst = await salvar('instalacoes', {
-    id: novoId(), ovitrampaId: ov.id, endereco: d.endereco.trim(), quarteirao: d.quarteirao.trim(),
+    id: novoId(), ovitrampaId: ov.id, endereco: d.endereco.trim(), bairroId: bairro.id, quarteirao: d.quarteirao.trim(),
     pontoNoQuintal: d.pontoNoQuintal.trim() || undefined, tipoImovel: d.tipoImovel || undefined, moradorNome: d.moradorNome.trim(),
     moradorTelefone: d.moradorTelefone.trim() || undefined, termo: { assinado: true, data: d.termoData },
     dataInstalacao: d.dataInstalacao, responsavelAgente: d.agente.trim(), lat: d.lat!, lng: d.lng!,
@@ -359,6 +392,7 @@ export async function registrarColeta(d: DadosColeta): Promise<Visita> {
   if (!d.agente.trim()) throw new Error('Informe o agente.');
   if (d.situacao === 'ok' && !d.codigoPalheta.trim()) throw new Error('Informe o código da palheta recolhida.');
   if (d.dataHora.slice(0, 10) < inst.dataInstalacao.slice(0, 10)) throw new Error('A coleta não pode ser antes da instalação.');
+  if (d.dataHora.slice(0, 10) > hojeISO()) throw new Error('A data da coleta não pode ser no futuro.');
   const outra = d.codigoPalheta.trim() ? palhetaDeOutraArmadilha(d.codigoPalheta, ovitrampa(d.ovitrampaId)?.codigo ?? '') : null;
   if (outra) throw new Error(`Esta palheta é da ${outra}, não da ${ovitrampa(d.ovitrampaId)?.codigo}. Confira se pegou a palheta certa.`);
   const usada = d.codigoPalheta.trim() ? palhetaJaUsada(d.codigoPalheta) : undefined;
@@ -400,11 +434,26 @@ export function coletasAguardandoContagem(): Visita[] {
 export async function registrarLeitura(visitaId: string, ovos: number, dataAnalise: string, analista: string): Promise<Leitura> {
   validarOvos(ovos);
   if (!analista.trim()) throw new Error('Informe quem fez a contagem.');
-  if (leituraDe(visitaId)) throw new Error('Esta palheta já foi contada.');
+  if (leituraDe(visitaId)) throw new Error('Esta palheta já foi contada. Para mudar o número, use "corrigir" no histórico da armadilha.');
+  const v = loja.visitas.find((x) => x.id === visitaId);
+  if (!v || v.tipo !== 'coleta' || v.situacao !== 'ok') throw new Error('Só dá para contar palheta de uma coleta com a palheta recolhida.');
+  if (dataAnalise.slice(0, 10) < v.dataHora.slice(0, 10)) throw new Error('A contagem não pode ser antes da coleta.');
+  if (dataAnalise.slice(0, 10) > hojeISO()) throw new Error('A data da contagem não pode ser no futuro.');
   const l = await salvar('leituras', { id: novoId(), visitaId, ovos, dataAnalise, analista: analista.trim() } as Leitura);
   await salvarConfig({ analistaPadrao: analista.trim() });
   if (ovos > 0) await salvar('analises', { id: novoId(), leituraId: l.id, situacao: 'aguardando_identificacao' } as AnaliseLab);
   return l;
+}
+
+/** Corrige o número de ovos de uma palheta já contada (erro de digitação). Fica registrado quem corrigiu e quando. */
+export async function corrigirLeitura(leituraId: string, ovos: number, quem: string): Promise<Leitura> {
+  validarOvos(ovos);
+  const l = loja.leituras.find((x) => x.id === leituraId);
+  if (!l) throw new Error('Contagem não encontrada.');
+  if (!quem.trim()) throw new Error('Informe quem está corrigindo.');
+  const nova = await salvar('leituras', { ...l, ovos, analista: l.analista === quem.trim() ? l.analista : `${l.analista} (corrigido por ${quem.trim()})` });
+  if (ovos > 0 && !analiseDe(l.id)) await salvar('analises', { id: novoId(), leituraId: l.id, situacao: 'aguardando_identificacao' } as AnaliseLab);
+  return nova;
 }
 
 /** Leituras com ovos cuja espécie ainda não foi identificada. */
@@ -432,7 +481,7 @@ export async function trocarDeCasa(ovId: string, motivo: MotivoFimInstalacao, no
   const bairro = await garantirBairro(nova.bairro);
   await salvar('ovitrampas', { ...ov, bairroId: bairro.id, quarteirao: nova.quarteirao.trim(), lat: nova.lat!, lng: nova.lng! });
   const inst = await salvar('instalacoes', {
-    id: novoId(), ovitrampaId: ovId, endereco: nova.endereco.trim(), quarteirao: nova.quarteirao.trim(),
+    id: novoId(), ovitrampaId: ovId, endereco: nova.endereco.trim(), bairroId: bairro.id, quarteirao: nova.quarteirao.trim(),
     pontoNoQuintal: nova.pontoNoQuintal.trim() || undefined, tipoImovel: nova.tipoImovel || undefined, moradorNome: nova.moradorNome.trim(),
     moradorTelefone: nova.moradorTelefone.trim() || undefined, termo: { assinado: true, data: nova.termoData },
     dataInstalacao: nova.dataInstalacao, responsavelAgente: nova.agente.trim(), lat: nova.lat!, lng: nova.lng!,
@@ -472,6 +521,14 @@ export async function importarBackup(texto: string): Promise<{ novos: number; at
   try { d = JSON.parse(texto); } catch { throw new Error('O arquivo não é uma cópia de segurança válida.'); }
   if (d.formato !== 'ovitrampa-backup') throw new Error('O arquivo não é uma cópia de segurança do app das ovitrampas.');
   let novos = 0, atualizados = 0;
+  // aparelho ainda vazio: traz também os ajustes (ciclo, prazo, distância, município), senão os índices sairiam diferentes
+  const vazio = COLECOES.every((c) => !((loja as unknown as Registros)[c] as unknown[]).length);
+  const cfg = d.config as Partial<Configuracao> | undefined;
+  if (vazio && cfg && typeof cfg === 'object') {
+    const { ciclo, prazoPalhetaDias, espacamentoM, municipio, codigoIbge, proximoCodigo } = cfg;
+    await salvarConfig({ ...(ciclo ? { ciclo } : {}), ...(prazoPalhetaDias ? { prazoPalhetaDias } : {}), ...(espacamentoM ? { espacamentoM } : {}),
+      ...(municipio ? { municipio } : {}), ...(codigoIbge ? { codigoIbge } : {}), ...(proximoCodigo ? { proximoCodigo } : {}) });
+  }
   for (const c of COLECOES) {
     const lista = Array.isArray(d[c]) ? (d[c] as { id: string; atualizadoEm?: string }[]) : [];
     const atuais = (loja as unknown as Registros)[c] as unknown as { id: string; atualizadoEm?: string }[];

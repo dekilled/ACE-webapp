@@ -5,7 +5,7 @@
  */
 import { computed, ref } from 'vue';
 import { COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, montarGrade, ESPACAMENTO_M } from '@ovitrampa/core';
-import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem, sugerirLocal, ruaMaisProxima, conflitosEspacamento, armadilhasParaAgir } from './dados/loja';
+import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem, sugerirLocal, ruaMaisProxima, conflitosEspacamento, armadilhasParaAgir, paraColetarHoje } from './dados/loja';
 import { dataBR, hojeISO } from './util';
 import MapaSvg from './componentes/MapaSvg.vue';
 import Gaveta from './componentes/Gaveta.vue';
@@ -38,7 +38,7 @@ const fechar = () => { painel.value = null; alvo.value = null; novoPonto.value =
 
 // ---- barra de baixo ----
 const ciclo = computed(() => cicloAtual());
-const pendentes = computed(() => loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && !coletasNoCiclo(o.id, ciclo.value).length).length);
+const pendentes = computed(() => paraColetarHoje().length);
 const aContar = computed(() => coletasAguardandoContagem().length);
 const alertasFortes = computed(() => armadilhasParaAgir().filter((a) => a.gravidade >= 2).length);
 const NAV = computed(() => [

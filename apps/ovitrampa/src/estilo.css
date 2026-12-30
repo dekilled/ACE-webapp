@@ -211,3 +211,7 @@ ul.alerta{padding-left:30px}
 .alerta-ficha{margin:4px 0;padding:6px 10px;border-radius:10px;font-size:12.5px;font-weight:700;background:var(--cartao2);border-left:4px solid #64748b}
 .alerta-ficha.g3{border-left-color:#ef4444;color:#fca5a5}.alerta-ficha.g2{border-left-color:#f59e0b;color:#fcd34d}
 .gr-resumo .pz{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 2px 0 5px;vertical-align:-1px;border:0!important}
+.corrigir{font-size:12px;padding:0 6px;min-height:0}
+.corr{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;margin-left:4px}
+.corr input{width:70px;min-height:34px;padding:4px 8px}.corr button{min-height:34px;padding:4px 10px}
+.erro-txt{color:#fca5a5;width:100%}

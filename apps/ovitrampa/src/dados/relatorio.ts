@@ -6,7 +6,7 @@ import { corDe, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, TIPOS_IMOVEL, vari
 import {
   loja, indicesDoCiclo, amostrasDoCiclo, armadilhasParaAgir, serieDeIndices, ciclosComDados, cicloPorIndice, ovitrampa, instalacaoAtual, nomeBairro, agenteAtual,
 } from './loja';
-import { dataBR, fmtNum } from '../util';
+import { dataBR, fmtNum, hojeISO } from '../util';
 
 export interface OpcoesRelatorio { ondeAgir: boolean; historico: boolean; porArmadilha: boolean; observacoes: string }
 
@@ -60,7 +60,7 @@ export function montarRelatorio(c: Ciclo, o: OpcoesRelatorio): string {
   const quem = agenteAtual()?.nome ?? '';
 
   let h = `<header><div><h1>Monitoramento com ovitrampas</h1><p>${esc(mun)}${ibge ? ` · IBGE ${esc(ibge)}` : ''} · Secretaria Municipal de Saúde</p></div>
-    <div class="dir"><b>Ciclo ${dataBR(c.inicio)} a ${dataBR(c.fim)}</b><p>Emitido em ${dataBR(new Date().toISOString())}${quem ? ` por ${esc(quem)}` : ''}</p></div></header>`;
+    <div class="dir"><b>Ciclo ${dataBR(c.inicio)} a ${dataBR(c.fim)}</b><p>Emitido em ${dataBR(hojeISO())}${quem ? ` por ${esc(quem)}` : ''}</p></div></header>`;
 
   h += `<section><h2>Índices do ciclo</h2><table class="ind"><tr>
     <td><span>IPO</span><b>${pct(g.ipo)}</b>${seta(g.ipo, indAnt.ipo)}<small>armadilhas com ovos</small></td>

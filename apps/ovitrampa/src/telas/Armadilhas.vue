@@ -4,7 +4,7 @@ import { diaSemana } from '../util';
 import { computed, ref } from 'vue';
 import type { MotivoFimInstalacao } from '@ovitrampa/core';
 import {
-  loja, nomeBairro, instalacaoAtual, visitasDe, agendaDe, ciclosComDados, seriesDasArmadilhas, armadilhasParaAgir, leituraDe, analiseDe, vencimentoDaPalheta, desativarArmadilha, ovitrampa,
+  loja, nomeBairro, instalacaoAtual, visitasDe, agendaDe, corrigirLeitura, nomeAgenteAtual, ciclosComDados, seriesDasArmadilhas, armadilhasParaAgir, leituraDe, analiseDe, vencimentoDaPalheta, desativarArmadilha, ovitrampa,
 } from '../dados/loja';
 import { dataBR, hojeISO } from '../util';
 import FormInstalacao from '../componentes/FormInstalacao.vue';
@@ -19,6 +19,15 @@ const selecionada = ref<string | null>(props.abrir ?? null);
 const busca = ref('');
 const mostrarInativas = ref(false);
 const aviso = ref('');
+// corrigir uma contagem digitada errado
+const corrigindo = ref<string | null>(null), novoValor = ref(''), erroCorr = ref('');
+function abrirCorrecao(leituraId: string, atual: number) { corrigindo.value = leituraId; novoValor.value = String(atual); erroCorr.value = ''; }
+async function salvarCorrecao() {
+  erroCorr.value = '';
+  if (!/^\d+$/.test(novoValor.value.trim())) { erroCorr.value = 'Digite o número de ovos.'; return; }
+  try { await corrigirLeitura(corrigindo.value!, Number(novoValor.value.trim()), nomeAgenteAtual() || 'equipe'); aviso.value = 'Contagem corrigida ✓'; corrigindo.value = null; }
+  catch (e) { erroCorr.value = (e as Error).message; }
+}
 // ovos ciclo a ciclo (últimos 12) e alertas da armadilha aberta
 const ciclosGrafico = computed(() => ciclosComDados(12));
 const serieAtual = computed(() => (selecionada.value ? seriesDasArmadilhas(ciclosGrafico.value).get(selecionada.value) ?? [] : []));
@@ -105,7 +114,11 @@ async function desativar() {
             <b>{{ dataBR(v.dataHora) }}</b> · {{ v.tipo === 'instalacao' ? 'Instalação' : SITUACAO[v.situacao] }} · {{ v.agente }}
             <span v-if="v.codigoPalheta" class="dica"> · palheta {{ v.codigoPalheta }}</span>
             <template v-if="v.tipo === 'coleta' && v.situacao === 'ok'">
-              <span v-if="leituraDe(v.id)" class="etiqueta">{{ leituraDe(v.id)!.ovos }} ovos</span>
+              <template v-if="leituraDe(v.id)">
+                <span class="etiqueta">{{ leituraDe(v.id)!.ovos }} ovos</span>
+                <button v-if="corrigindo !== leituraDe(v.id)!.id" type="button" class="voltar corrigir" @click="abrirCorrecao(leituraDe(v.id)!.id, leituraDe(v.id)!.ovos)">corrigir</button>
+                <span v-else class="corr"><input v-model="novoValor" inputmode="numeric" aria-label="Número de ovos correto" @keyup.enter="salvarCorrecao"><button type="button" class="principal" @click="salvarCorrecao">Salvar</button><button type="button" class="secundario" @click="corrigindo = null">✕</button><small v-if="erroCorr" class="erro-txt">{{ erroCorr }}</small></span>
+              </template>
               <span v-else class="etiqueta amarela">aguardando contagem</span>
               <span v-if="leituraDe(v.id) && analiseDe(leituraDe(v.id)!.id)?.situacao === 'identificada'" class="dica">
                 · Ae. aegypti {{ analiseDe(leituraDe(v.id)!.id)!.aegypti }}, Ae. albopictus {{ analiseDe(leituraDe(v.id)!.id)!.albopictus }}</span>

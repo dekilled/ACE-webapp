@@ -64,6 +64,8 @@ export interface Instalacao extends Rastreio {
   id: UUID;
   ovitrampaId: UUID;
   endereco: string;
+  /** Bairro e quarteirão onde ficou NESTA instalação (a armadilha pode mudar de casa e de bairro). */
+  bairroId?: UUID;
   quarteirao: string;
   pontoNoQuintal?: string;
   tipoImovel?: TipoImovel;
