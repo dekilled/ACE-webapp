@@ -9,3 +9,4 @@ export * from './mapa-svg';
 export * from './grade';
 export * from './etiquetas';
 export * from './agenda';
+export * from './alertas';

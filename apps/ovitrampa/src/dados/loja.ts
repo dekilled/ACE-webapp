@@ -5,7 +5,8 @@
 import { reactive } from 'vue';
 import {
   importarMapaSvg, localizarQuarteirao, verificarEspacamento, validarInstalacao, encerrarInstalacao,
-  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO, palhetaDeOutraArmadilha, ESPACAMENTO_M, agendaDaArmadilha,
+  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO, palhetaDeOutraArmadilha, ESPACAMENTO_M, agendaDaArmadilha, alertasDaArmadilha,
+  type PontoSerie, type Alerta,
   type TipoImovel, type PassoAgenda,
   type Agente, type Bairro, type Ovitrampa, type Instalacao, type Visita, type Leitura, type AnaliseLab,
   type MapaImportado, type CicloConfig, type Ciclo, type SituacaoVisita, type Amostra, type Indices,
@@ -205,13 +206,13 @@ function armadilhasDoCiclo(c: Ciclo): Ovitrampa[] {
     i.ovitrampaId === o.id && i.dataInstalacao.slice(0, 10) <= c.fim && (!i.dataFim || i.dataFim.slice(0, 10) >= c.inicio)));
 }
 
-export interface AmostraDoCiclo extends Amostra { ovitrampaId: string; bairro: string; quarteirao: string; visitaId?: string }
+export interface AmostraDoCiclo extends Amostra { ovitrampaId: string; bairro: string; quarteirao: string; visitaId?: string; tipoImovel?: TipoImovel }
 
 /** Uma amostra por coleta no ciclo; armadilha sem coleta no ciclo entra como "pendente" (nunca como zero). */
 export function amostrasDoCiclo(c: Ciclo): AmostraDoCiclo[] {
   const out: AmostraDoCiclo[] = [];
   for (const o of armadilhasDoCiclo(c)) {
-    const base = { ovitrampaId: o.id, bairro: nomeBairro(o.bairroId), quarteirao: o.quarteirao };
+    const base = { ovitrampaId: o.id, bairro: nomeBairro(o.bairroId), quarteirao: o.quarteirao, tipoImovel: instalacaoAtual(o.id)?.tipoImovel };
     const coletas = coletasNoCiclo(o.id, c);
     if (!coletas.length) { out.push({ ...base, estado: 'pendente', ovos: null }); continue; }
     for (const v of coletas) out.push({ ...base, visitaId: v.id, ...amostraDe(v, leituraDe(v.id)) });
@@ -228,6 +229,60 @@ export function indicesDoCiclo(c: Ciclo): { geral: Indices; porBairro: Map<strin
 export function ovosNoCiclo(ovId: string, c: Ciclo): number | null {
   const ex = amostrasDoCiclo(c).filter((a) => a.ovitrampaId === ovId && a.estado === 'examinada');
   return ex.length ? ex.reduce((s, a) => s + (a.ovos ?? 0), 0) : null;
+}
+
+// ---------- histórico e "Onde agir" ----------
+
+/** Ciclos do primeiro com armadilha instalada até o atual (no máximo `limite`, os mais recentes). */
+export function ciclosComDados(limite = 120): Ciclo[] {
+  const primeira = loja.instalacoes.map((i) => i.dataInstalacao.slice(0, 10)).sort()[0];
+  const atual = cicloAtual();
+  if (!primeira) return [atual];
+  const ini = Math.max(cicloDe(primeira, loja.config.ciclo).indice, atual.indice - limite + 1);
+  const out: Ciclo[] = [];
+  let c = cicloPorIndice(ini);
+  for (let g = 0; g < limite && c.indice <= atual.indice; g++) { out.push(c); c = cicloDe(somarDias(c.fim, 1), loja.config.ciclo); }
+  return out;
+}
+
+/** Série de cada armadilha nos ciclos dados (um ponto por ciclo em que ela estava instalada). */
+export function seriesDasArmadilhas(ciclos: Ciclo[]): Map<string, PontoSerie[]> {
+  const m = new Map<string, PontoSerie[]>();
+  for (const c of ciclos) {
+    const porOv = new Map<string, AmostraDoCiclo[]>();
+    for (const a of amostrasDoCiclo(c)) (porOv.get(a.ovitrampaId) ?? porOv.set(a.ovitrampaId, []).get(a.ovitrampaId)!).push(a);
+    for (const [id, as] of porOv) {
+      const ex = as.filter((a) => a.estado === 'examinada');
+      const p: PontoSerie = ex.length ? { ciclo: c.indice, estado: 'examinada', ovos: ex.reduce((s, a) => s + (a.ovos ?? 0), 0) }
+        : as.some((a) => a.estado === 'sem_dado') ? { ciclo: c.indice, estado: 'sem_dado', ovos: null } : { ciclo: c.indice, estado: 'pendente', ovos: null };
+      (m.get(id) ?? m.set(id, []).get(id)!).push(p);
+    }
+  }
+  return m;
+}
+
+export interface AlertaArmadilha extends Alerta { ovitrampaId: string }
+/** Alertas juntados por armadilha: uma linha por armadilha, com o motivo mais grave primeiro. */
+export function armadilhasParaAgir(): { ovitrampaId: string; gravidade: number; alertas: AlertaArmadilha[] }[] {
+  const m = new Map<string, AlertaArmadilha[]>();
+  for (const a of alertasOndeAgir()) (m.get(a.ovitrampaId) ?? m.set(a.ovitrampaId, []).get(a.ovitrampaId)!).push(a);
+  return [...m.entries()].map(([ovitrampaId, alertas]) => ({ ovitrampaId, alertas, gravidade: Math.max(...alertas.map((a) => a.gravidade)) }))
+    .sort((a, b) => b.gravidade - a.gravidade || b.alertas.length - a.alertas.length);
+}
+/** Alertas das armadilhas ativas, olhando os últimos 8 ciclos. Mais graves primeiro. */
+export function alertasOndeAgir(): AlertaArmadilha[] {
+  const series = seriesDasArmadilhas(ciclosComDados(8));
+  const out: AlertaArmadilha[] = [];
+  for (const o of loja.ovitrampas) {
+    if (!o.ativa || !instalacaoAtual(o.id)) continue;
+    for (const a of alertasDaArmadilha(series.get(o.id) ?? [])) out.push({ ...a, ovitrampaId: o.id });
+  }
+  return out.sort((a, b) => b.gravidade - a.gravidade || a.tipo.localeCompare(b.tipo));
+}
+
+/** Índices de cada ciclo, com filtro opcional (bairro, tipo de imóvel). */
+export function serieDeIndices(ciclos: Ciclo[], filtro?: (a: AmostraDoCiclo) => boolean): { ciclo: Ciclo; ind: Indices }[] {
+  return ciclos.map((c) => ({ ciclo: c, ind: calcularIndices(filtro ? amostrasDoCiclo(c).filter(filtro) : amostrasDoCiclo(c)) }));
 }
 
 // ---------- ações de preenchimento ----------

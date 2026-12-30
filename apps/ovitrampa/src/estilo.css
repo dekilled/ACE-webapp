@@ -188,3 +188,10 @@ ul.alerta{padding-left:30px}
 .versao{margin:10px 4px 0;color:var(--mudo);font-size:11.5px;text-align:center}
 .campo-rotulo{font-size:12.5px;font-weight:600;color:var(--mudo);margin-top:4px}
 .etiqueta.azul{background:#1e2f55;color:#9cc0ff}
+
+.onde-agir h2{margin-bottom:4px}
+.alerta-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--cartao2);border:1px solid var(--linha);border-left:4px solid #64748b;border-radius:12px;padding:9px 10px;margin:6px 0;color:var(--texto);font-weight:400}
+.alerta-item b{font-weight:800}.alerta-item small{display:block;color:var(--mudo);font-size:12px;margin-top:1px}
+.alerta-item.g3{border-left-color:#ef4444}.alerta-item.g2{border-left-color:#f59e0b}.alerta-item.g1{border-left-color:#64748b}
+.alerta-ic{font-size:18px;line-height:1.2}
+.filtros-hist{margin:8px 0 4px}

@@ -5,7 +5,7 @@
  */
 import { computed, ref } from 'vue';
 import { COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, montarGrade, ESPACAMENTO_M } from '@ovitrampa/core';
-import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem, sugerirLocal, ruaMaisProxima, conflitosEspacamento } from './dados/loja';
+import { loja, importarMapa, cicloAtual, ovitrampa, instalacaoAtual, nomeBairro, coletasNoCiclo, vencimentoDaPalheta, coletasAguardandoContagem, sugerirLocal, ruaMaisProxima, conflitosEspacamento, armadilhasParaAgir } from './dados/loja';
 import { dataBR, hojeISO } from './util';
 import MapaSvg from './componentes/MapaSvg.vue';
 import Gaveta from './componentes/Gaveta.vue';
@@ -39,11 +39,12 @@ const fechar = () => { painel.value = null; alvo.value = null; novoPonto.value =
 const ciclo = computed(() => cicloAtual());
 const pendentes = computed(() => loja.ovitrampas.filter((o) => o.ativa && instalacaoAtual(o.id) && !coletasNoCiclo(o.id, ciclo.value).length).length);
 const aContar = computed(() => coletasAguardandoContagem().length);
+const alertasFortes = computed(() => armadilhasParaAgir().filter((a) => a.gravidade >= 2).length);
 const NAV = computed(() => [
   { id: null, ic: 'map', t: 'Mapa', n: 0 },
   { id: 'coleta' as Painel, ic: 'coleta', t: 'Coleta', n: pendentes.value },
   { id: 'laboratorio' as Painel, ic: 'lab', t: 'Laboratório', n: aContar.value },
-  { id: 'resumo' as Painel, ic: 'resumo', t: 'Resumo', n: 0 },
+  { id: 'resumo' as Painel, ic: 'resumo', t: 'Resumo', n: alertasFortes.value },
 ]);
 const ativo = (id: Painel | null) => (id === null ? !painel.value || painel.value === 'ficha' || painel.value === 'nova' : painel.value === id);
 
@@ -191,7 +192,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       <Armadilhas v-else-if="painel === 'lista'" na-gaveta @coletar="(id) => abrir('coleta', id)" @nova="comecarNova" @ver-no-mapa="verNoMapa" />
       <Coleta v-else-if="painel === 'coleta'" :abrir="alvo" :rapido="rapido" />
       <Laboratorio v-else-if="painel === 'laboratorio'" />
-      <Inicio v-else-if="painel === 'resumo'" @ir="irDoResumo" />
+      <Inicio v-else-if="painel === 'resumo'" @ir="irDoResumo" @ver="verNoMapa" />
       <Ajustes v-else-if="painel === 'ajustes'" />
       <Etiquetas v-else-if="painel === 'etiquetas'" />
       <Agenda v-else-if="painel === 'agenda'" @abrir="(id) => abrir('ficha', id)" />

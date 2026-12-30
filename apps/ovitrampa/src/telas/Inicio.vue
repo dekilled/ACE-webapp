@@ -1,10 +1,31 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { corDe, variacao, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, resumirEspecies } from '@ovitrampa/core';
-import { loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo, coletasNoCiclo, leiturasAguardandoIdentificacao, agenteAtual } from '../dados/loja';
+import { corDe, variacao, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, resumirEspecies, TIPOS_IMOVEL, type TipoImovel, type TipoAlerta } from '@ovitrampa/core';
+import GraficoIndices from '../componentes/GraficoIndices.vue';
+import { armadilhasParaAgir, ciclosComDados, serieDeIndices, ovitrampa, nomeBairro as nomeDoBairro, loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo, coletasNoCiclo, leiturasAguardandoIdentificacao, agenteAtual } from '../dados/loja';
 import { dataBR, fmtNum, hojeISO } from '../util';
 
-const emit = defineEmits<{ ir: [aba: string] }>();
+const emit = defineEmits<{ ir: [aba: string]; ver: [id: string] }>();
+
+// ---- Onde agir ----
+const alertas = computed(() => armadilhasParaAgir());
+const verTodos = ref(false);
+const ICONE: Record<TipoAlerta, string> = { muitos_ovos: '🔴', subiu: '📈', persistente: '🔁', sem_dado_repetido: '⚠️' };
+const TITULO_ALERTA: Record<TipoAlerta, string> = { muitos_ovos: 'Muitos ovos', subiu: 'Subiu', persistente: 'Foco persistente', sem_dado_repetido: 'Ponto com problema' };
+
+// ---- Histórico ----
+const periodo = ref<'6m' | '1a' | 'tudo'>('6m');
+const filtroBairro = ref(''), filtroTipo = ref<TipoImovel | ''>('');
+const todosCiclos = computed(() => ciclosComDados());
+const ciclosPeriodo = computed(() => {
+  if (periodo.value === 'tudo') return todosCiclos.value;
+  const dias = periodo.value === '6m' ? 182 : 365, corte = new Date(Date.now() - dias * 86_400_000).toISOString().slice(0, 10);
+  return todosCiclos.value.filter((c) => c.fim >= corte);
+});
+const bairrosHist = computed(() => [...new Set(loja.ovitrampas.map((o) => nomeDoBairro(o.bairroId)).filter(Boolean))].sort());
+const serie = computed(() => serieDeIndices(ciclosPeriodo.value, filtroBairro.value || filtroTipo.value
+  ? (a) => (!filtroBairro.value || a.bairro === filtroBairro.value) && (!filtroTipo.value || a.tipoImovel === filtroTipo.value) : undefined));
+const ciclosComExame = computed(() => serie.value.filter((s) => s.ind.examinadas > 0).length);
 const indice = ref(cicloAtual().indice);
 const ciclo = computed(() => cicloPorIndice(indice.value));
 const anterior = computed(() => cicloPorIndice(indice.value - 1));
@@ -48,6 +69,35 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
       <button v-if="!loja.mapa" class="aviso" @click="emit('ir', 'mapa')">🗺️ Importe o mapa da cidade para marcar as armadilhas no lugar certo.</button>
       <button v-if="temDados && (diasSemBackup === null || diasSemBackup >= 7)" class="aviso" @click="emit('ir', 'ajustes')">
         💾 {{ diasSemBackup === null ? 'Você ainda não fez nenhuma cópia de segurança.' : `Última cópia de segurança há ${diasSemBackup} dias.` }} Fazer agora.</button>
+    </div>
+
+    <div v-if="temDados" class="cartao onde-agir">
+      <h2>Onde agir</h2>
+      <p v-if="!alertas.length" class="dica">Nenhum alerta agora. Aparecem aqui as armadilhas com <b>muitos ovos</b> (mais de 100), que <b>subiram</b> em relação ao ciclo anterior,
+        que estão <b>positivas há 3 ciclos ou mais</b> ou que ficaram <b>sem dado</b> duas vezes seguidas.</p>
+      <template v-else>
+        <p class="dica">A norma pede para inspecionar e intensificar as ações num <b>raio de 200 m</b> quando o índice sobe (NT 3/2025). Toque para ver no mapa.</p>
+        <button v-for="a in (verTodos ? alertas : alertas.slice(0, 5))" :key="a.ovitrampaId" class="alerta-item" :class="'g' + a.gravidade" @click="emit('ver', a.ovitrampaId)">
+          <span class="alerta-ic">{{ ICONE[a.alertas[0]!.tipo] }}</span>
+          <span><b>{{ ovitrampa(a.ovitrampaId)?.codigo }}</b> · {{ a.alertas.map((x) => TITULO_ALERTA[x.tipo]).join(' + ') }}
+            <small>{{ a.alertas.map((x) => x.texto).join(' · ') }}</small>
+            <small>{{ nomeDoBairro(ovitrampa(a.ovitrampaId)?.bairroId ?? '') || 'sem bairro' }}, quart. {{ ovitrampa(a.ovitrampaId)?.quarteirao }}</small></span>
+        </button>
+        <button v-if="alertas.length > 5" class="voltar" @click="verTodos = !verTodos">{{ verTodos ? 'Mostrar menos' : `Ver todos (${alertas.length})` }}</button>
+      </template>
+    </div>
+
+    <div v-if="temDados" class="cartao">
+      <h2>Histórico</h2>
+      <div class="seg" role="radiogroup" aria-label="Período do gráfico">
+        <button v-for="p in ([['6m', '6 meses'], ['1a', '1 ano'], ['tudo', 'Tudo']] as const)" :key="p[0]" role="radio" :aria-checked="periodo === p[0]" :class="{ on: periodo === p[0] }" @click="periodo = p[0]">{{ p[1] }}</button>
+      </div>
+      <div class="linha filtros-hist">
+        <label>Bairro<select v-model="filtroBairro"><option value="">Todos</option><option v-for="b in bairrosHist" :key="b" :value="b">{{ b }}</option></select></label>
+        <label>Tipo de imóvel<select v-model="filtroTipo"><option value="">Todos</option><option v-for="(t, k) in TIPOS_IMOVEL" :key="k" :value="k">{{ t.rotulo }}</option></select></label>
+      </div>
+      <GraficoIndices v-if="serie.length" :serie="serie" />
+      <p v-if="ciclosComExame < 3" class="dica">Com {{ ciclosComExame }} ciclo(s) examinado(s) ainda não dá para falar em tendência: espere pelo menos 3.</p>
     </div>
 
     <div class="cartao">
