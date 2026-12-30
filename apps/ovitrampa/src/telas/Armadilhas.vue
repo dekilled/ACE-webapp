@@ -4,11 +4,12 @@ import { diaSemana } from '../util';
 import { computed, ref } from 'vue';
 import type { MotivoFimInstalacao } from '@ovitrampa/core';
 import {
-  loja, nomeBairro, instalacaoAtual, visitasDe, agendaDe, leituraDe, analiseDe, vencimentoDaPalheta, desativarArmadilha, ovitrampa,
+  loja, nomeBairro, instalacaoAtual, visitasDe, agendaDe, ciclosComDados, seriesDasArmadilhas, armadilhasParaAgir, leituraDe, analiseDe, vencimentoDaPalheta, desativarArmadilha, ovitrampa,
 } from '../dados/loja';
 import { dataBR, hojeISO } from '../util';
 import FormInstalacao from '../componentes/FormInstalacao.vue';
 import MapaSvg from '../componentes/MapaSvg.vue';
+import BarrasArmadilha from '../componentes/BarrasArmadilha.vue';
 
 const props = defineProps<{ abrir?: string | null; naGaveta?: boolean }>();
 const emit = defineEmits<{ coletar: [id: string]; nova: []; verNoMapa: [id: string] }>();
@@ -18,6 +19,10 @@ const selecionada = ref<string | null>(props.abrir ?? null);
 const busca = ref('');
 const mostrarInativas = ref(false);
 const aviso = ref('');
+// ovos ciclo a ciclo (últimos 12) e alertas da armadilha aberta
+const ciclosGrafico = computed(() => ciclosComDados(12));
+const serieAtual = computed(() => (selecionada.value ? seriesDasArmadilhas(ciclosGrafico.value).get(selecionada.value) ?? [] : []));
+const alertasAtual = computed(() => armadilhasParaAgir().find((a) => a.ovitrampaId === selecionada.value)?.alertas ?? []);
 
 const lista = computed(() => {
   const q = busca.value.trim().toLowerCase();
@@ -85,6 +90,12 @@ async function desativar() {
         </div>
       </div>
       <MapaSvg v-if="loja.mapa && !naGaveta" :destaque="atual.id" altura="34vh" />
+
+      <div class="cartao">
+        <h3>Ovos por ciclo</h3>
+        <p v-for="a in alertasAtual" :key="a.tipo" class="alerta-ficha" :class="'g' + a.gravidade">{{ a.texto }}</p>
+        <BarrasArmadilha :ciclos="ciclosGrafico" :serie="serieAtual" />
+      </div>
 
       <div class="cartao">
         <h3>Histórico de visitas</h3>

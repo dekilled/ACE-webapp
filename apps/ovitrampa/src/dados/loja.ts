@@ -269,9 +269,9 @@ export function armadilhasParaAgir(): { ovitrampaId: string; gravidade: number; 
   return [...m.entries()].map(([ovitrampaId, alertas]) => ({ ovitrampaId, alertas, gravidade: Math.max(...alertas.map((a) => a.gravidade)) }))
     .sort((a, b) => b.gravidade - a.gravidade || b.alertas.length - a.alertas.length);
 }
-/** Alertas das armadilhas ativas, olhando os últimos 8 ciclos. Mais graves primeiro. */
+/** Alertas das armadilhas ativas, olhando os últimos 12 ciclos (o mesmo período do gráfico da ficha). Mais graves primeiro. */
 export function alertasOndeAgir(): AlertaArmadilha[] {
-  const series = seriesDasArmadilhas(ciclosComDados(8));
+  const series = seriesDasArmadilhas(ciclosComDados(12));
   const out: AlertaArmadilha[] = [];
   for (const o of loja.ovitrampas) {
     if (!o.ativa || !instalacaoAtual(o.id)) continue;
