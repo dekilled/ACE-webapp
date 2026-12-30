@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { TIPOS_IMOVEL } from '@ovitrampa/core';
+import { diaSemana } from '../util';
 import { computed, ref } from 'vue';
 import type { MotivoFimInstalacao } from '@ovitrampa/core';
 import {
-  loja, nomeBairro, instalacaoAtual, visitasDe, leituraDe, analiseDe, vencimentoDaPalheta, desativarArmadilha, ovitrampa,
+  loja, nomeBairro, instalacaoAtual, visitasDe, agendaDe, leituraDe, analiseDe, vencimentoDaPalheta, desativarArmadilha, ovitrampa,
 } from '../dados/loja';
 import { dataBR, hojeISO } from '../util';
 import FormInstalacao from '../componentes/FormInstalacao.vue';
@@ -61,9 +63,10 @@ async function desativar() {
           <template v-if="instAtual">
             <dt>Endereço</dt><dd>{{ instAtual.endereco }}</dd>
             <dt>Morador</dt><dd>{{ instAtual.moradorNome }}<span v-if="instAtual.moradorTelefone"> · {{ instAtual.moradorTelefone }}</span></dd>
+            <dt>Tipo de imóvel</dt><dd>{{ instAtual.tipoImovel ? TIPOS_IMOVEL[instAtual.tipoImovel].rotulo : '—' }}</dd>
             <dt>Lugar no quintal</dt><dd>{{ instAtual.pontoNoQuintal || '—' }}</dd>
             <dt>Instalada em</dt><dd>{{ dataBR(instAtual.dataInstalacao) }}</dd>
-            <dt>Palheta vence</dt><dd>{{ dataBR(vencimentoDaPalheta(atual.id)) }}</dd>
+            <dt>Próxima visita</dt><dd v-if="agendaDe(atual.id)">{{ diaSemana(agendaDe(atual.id)![0].data) }} {{ dataBR(agendaDe(atual.id)![0].data) }} · {{ ({ recolher: 'recolher a palheta', por_palheta: 'pôr palheta nova', trocar: 'trocar a palheta' })[agendaDe(atual.id)![0].acao] }}</dd><dd v-else>—</dd>
           </template>
           <dt>Posição</dt><dd>{{ atual.lat.toFixed(6) }}, {{ atual.lng.toFixed(6) }}</dd>
         </dl>

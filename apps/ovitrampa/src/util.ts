@@ -51,3 +51,10 @@ export function fmtNum(v: number | null, casas = 1): string {
   if (v === null || !Number.isFinite(v)) return 'sem dado';
   return v.toLocaleString('pt-BR', { maximumFractionDigits: casas, minimumFractionDigits: 0 });
 }
+
+/** "seg", "ter"... de uma data AAAA-MM-DD. */
+export function diaSemana(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number) as [number, number, number];
+  return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(Date.UTC(a, m - 1, d)).getUTCDay()]!;
+}

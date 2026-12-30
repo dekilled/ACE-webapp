@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Formulário de instalação: armadilha nova, ou mudança de imóvel de uma armadilha existente. */
 import { computed, reactive, ref } from 'vue';
-import type { MotivoFimInstalacao } from '@ovitrampa/core';
+import { TIPOS_IMOVEL, type MotivoFimInstalacao, type TipoImovel } from '@ovitrampa/core';
 import {
   loja, proximoCodigo, sugerirLocal, conflitosEspacamento, ruaMaisProxima, nomeAgenteAtual, validarNovaArmadilha, cadastrarArmadilha, trocarDeCasa, ovitrampa, nomeBairro,
   type DadosNovaArmadilha,
@@ -15,7 +15,7 @@ const emit = defineEmits<{ pronto: [id: string]; cancelar: [] }>();
 const ov = computed(() => (props.trocaDe ? ovitrampa(props.trocaDe) : undefined));
 
 const d = reactive<DadosNovaArmadilha>({
-  codigo: ov.value?.codigo ?? proximoCodigo(), lat: null, lng: null, bairro: '', quarteirao: '', endereco: '', pontoNoQuintal: '',
+  codigo: ov.value?.codigo ?? proximoCodigo(), lat: null, lng: null, bairro: '', quarteirao: '', endereco: '', pontoNoQuintal: '', tipoImovel: 'residencia',
   moradorNome: '', moradorTelefone: '', termoAssinado: false, termoData: hojeISO(), dataInstalacao: hojeISO(), agente: nomeAgenteAtual(), codigoPalheta: '',
 });
 const motivo = ref<MotivoFimInstalacao>('troca');
@@ -101,6 +101,10 @@ if (props.inicial) escolher(props.inicial.lat, props.inicial.lng);
       </div>
       <datalist id="lista-bairros"><option v-for="b in bairrosConhecidos" :key="b" :value="b" /></datalist>
       <label>Endereço<input v-model="d.endereco" placeholder="Rua, número" autocomplete="off"></label>
+      <div class="campo-rotulo">Tipo de imóvel</div>
+      <div class="chips">
+        <button v-for="(t, k) in TIPOS_IMOVEL" :key="k" type="button" class="chip" :class="{ on: d.tipoImovel === k }" @click="d.tipoImovel = k as TipoImovel">{{ t.rotulo }}<small v-if="t.dica">{{ t.dica }}</small></button>
+      </div>
       <p class="dica norma">No quintal (nunca dentro de casa), a <b>no máximo 1,5 m</b> de altura, <b>na sombra e protegida da chuva</b>, longe de crianças e animais. Não mudar de lugar até a coleta.</p>
       <label>Lugar no quintal (ajuda a achar na coleta)<input v-model="d.pontoNoQuintal" placeholder="Ex.: fundos, na sombra, perto do tanque" autocomplete="off"></label>
     </fieldset>

@@ -5,7 +5,8 @@
 import { reactive } from 'vue';
 import {
   importarMapaSvg, localizarQuarteirao, verificarEspacamento, validarInstalacao, encerrarInstalacao,
-  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO, palhetaDeOutraArmadilha, ESPACAMENTO_M,
+  validarOvos, validarAnalise, amostraDe, calcularIndices, indicesPorGrupo, cicloDe, CICLO_PADRAO, palhetaDeOutraArmadilha, ESPACAMENTO_M, agendaDaArmadilha,
+  type TipoImovel, type PassoAgenda,
   type Agente, type Bairro, type Ovitrampa, type Instalacao, type Visita, type Leitura, type AnaliseLab,
   type MapaImportado, type CicloConfig, type Ciclo, type SituacaoVisita, type Amostra, type Indices,
   type MotivoFimInstalacao, type SituacaoAnalise, type ConflitoEspacamento,
@@ -184,10 +185,18 @@ export function coletasNoCiclo(ovId: string, c: Ciclo): Visita[] {
   return loja.visitas.filter((v) => v.ovitrampaId === ovId && v.tipo === 'coleta' && noCiclo(v.dataHora, c));
 }
 
-/** Quando a palheta atual precisa ser recolhida: última instalação/coleta + prazo. */
+/** As duas próximas visitas da armadilha (recolher a palheta / pôr palheta nova no próximo ciclo). */
+export function agendaDe(ovId: string): [PassoAgenda, PassoAgenda] | null {
+  const inst = instalacaoAtual(ovId);
+  if (!inst) return null;
+  const coletas = loja.visitas.filter((v) => v.ovitrampaId === ovId && v.instalacaoId === inst.id && v.tipo === 'coleta').map((v) => v.dataHora);
+  return agendaDaArmadilha({ hoje: hojeISO(), dataInstalacao: inst.dataInstalacao, coletas, ciclo: loja.config.ciclo, prazoDias: loja.config.prazoPalhetaDias });
+}
+
+/** Quando a palheta atual precisa ser recolhida (pela agenda: no ciclo atual, ou no próximo se já foi recolhida). */
 export function vencimentoDaPalheta(ovId: string): string | null {
-  const ultima = visitasDe(ovId).find((v) => v.situacao === 'ok' || v.tipo === 'instalacao');
-  return ultima ? somarDias(ultima.dataHora, loja.config.prazoPalhetaDias) : null;
+  const a = agendaDe(ovId);
+  return a ? (a.find((p) => p.acao === 'recolher')?.data ?? null) : null;
 }
 
 /** Armadilhas que estavam instaladas em algum momento do ciclo. */
@@ -231,6 +240,7 @@ export interface DadosNovaArmadilha {
   quarteirao: string;
   endereco: string;
   pontoNoQuintal: string;
+  tipoImovel: TipoImovel | '';
   moradorNome: string;
   moradorTelefone: string;
   termoAssinado: boolean;
@@ -272,7 +282,7 @@ export async function cadastrarArmadilha(d: DadosNovaArmadilha): Promise<Ovitram
   } as Ovitrampa);
   const inst = await salvar('instalacoes', {
     id: novoId(), ovitrampaId: ov.id, endereco: d.endereco.trim(), quarteirao: d.quarteirao.trim(),
-    pontoNoQuintal: d.pontoNoQuintal.trim() || undefined, moradorNome: d.moradorNome.trim(),
+    pontoNoQuintal: d.pontoNoQuintal.trim() || undefined, tipoImovel: d.tipoImovel || undefined, moradorNome: d.moradorNome.trim(),
     moradorTelefone: d.moradorTelefone.trim() || undefined, termo: { assinado: true, data: d.termoData },
     dataInstalacao: d.dataInstalacao, responsavelAgente: d.agente.trim(), lat: d.lat!, lng: d.lng!,
   } as Instalacao);
@@ -368,7 +378,7 @@ export async function trocarDeCasa(ovId: string, motivo: MotivoFimInstalacao, no
   await salvar('ovitrampas', { ...ov, bairroId: bairro.id, quarteirao: nova.quarteirao.trim(), lat: nova.lat!, lng: nova.lng! });
   const inst = await salvar('instalacoes', {
     id: novoId(), ovitrampaId: ovId, endereco: nova.endereco.trim(), quarteirao: nova.quarteirao.trim(),
-    pontoNoQuintal: nova.pontoNoQuintal.trim() || undefined, moradorNome: nova.moradorNome.trim(),
+    pontoNoQuintal: nova.pontoNoQuintal.trim() || undefined, tipoImovel: nova.tipoImovel || undefined, moradorNome: nova.moradorNome.trim(),
     moradorTelefone: nova.moradorTelefone.trim() || undefined, termo: { assinado: true, data: nova.termoData },
     dataInstalacao: nova.dataInstalacao, responsavelAgente: nova.agente.trim(), lat: nova.lat!, lng: nova.lng!,
   } as Instalacao);

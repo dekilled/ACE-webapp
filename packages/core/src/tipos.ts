@@ -49,12 +49,24 @@ export interface TermoConsentimento {
 }
 
 /** Instalação: onde e quando a armadilha ficou. Mudar de imóvel fecha uma e abre outra. A armadilha fica no quintal (peridomicílio), nunca dentro da casa. */
+/** Tipo de imóvel (categorias do trabalho de campo: residência, comércio, terreno baldio, ponto estratégico, imóvel especial, outros). */
+export type TipoImovel = 'residencia' | 'comercio' | 'terreno_baldio' | 'ponto_estrategico' | 'imovel_especial' | 'outro';
+export const TIPOS_IMOVEL: Record<TipoImovel, { rotulo: string; dica: string }> = {
+  residencia: { rotulo: 'Residência', dica: 'casa, apartamento' },
+  comercio: { rotulo: 'Comércio', dica: 'loja, bar, oficina' },
+  imovel_especial: { rotulo: 'Imóvel especial', dica: 'escola, posto, igreja, prédio público' },
+  ponto_estrategico: { rotulo: 'Ponto estratégico', dica: 'borracharia, ferro-velho, reciclagem' },
+  terreno_baldio: { rotulo: 'Terreno baldio', dica: 'lote vago' },
+  outro: { rotulo: 'Outro', dica: '' },
+};
+
 export interface Instalacao extends Rastreio {
   id: UUID;
   ovitrampaId: UUID;
   endereco: string;
   quarteirao: string;
   pontoNoQuintal?: string;
+  tipoImovel?: TipoImovel;
   moradorNome: string;
   moradorTelefone?: string;
   termo: TermoConsentimento;
