@@ -23,6 +23,8 @@ const erros = ref<string[]>([]);
 const salvando = ref(false);
 const latTxt = ref(''), lngTxt = ref('');
 
+const mapaSemGeo = computed(() => !!loja.mapa && !loja.mapa.georreferencia);
+const podeTocarNoMapa = computed(() => !!loja.mapa?.georreferencia && !props.semMapa);
 const conflitos = computed(() => (d.lat !== null && d.lng !== null ? conflitosEspacamento(d.lat, d.lng, props.trocaDe) : []));
 const bairrosConhecidos = computed(() => loja.bairros.map((b) => b.nome).sort((a, b) => a.localeCompare(b)));
 
@@ -37,11 +39,12 @@ function escolher(lat: number, lng: number) {
 }
 const gps = ref('');
 function usarGps() {
-  if (!navigator.geolocation) { gps.value = 'Este aparelho não informa a localização. Toque no mapa.'; return; }
+  const alternativa = podeTocarNoMapa.value ? 'Toque no mapa.' : 'Digite a latitude e a longitude abaixo.';
+  if (!navigator.geolocation) { gps.value = `Este aparelho não informa a localização. ${alternativa}`; return; }
   gps.value = 'Procurando sua localização…';
   navigator.geolocation.getCurrentPosition(
-    (p) => { escolher(p.coords.latitude, p.coords.longitude); gps.value = `Localização marcada (precisão de uns ${Math.round(p.coords.accuracy)} m). Se precisar, ajuste tocando no mapa.`; },
-    (e) => { gps.value = e.code === 1 ? 'A localização está bloqueada. Permita no navegador, ou toque no mapa.' : 'Não consegui achar a localização. Toque no mapa.'; },
+    (p) => { escolher(p.coords.latitude, p.coords.longitude); gps.value = `Localização marcada (precisão de uns ${Math.round(p.coords.accuracy)} m).${podeTocarNoMapa.value ? ' Se precisar, ajuste tocando no mapa.' : ''}`; },
+    (e) => { gps.value = e.code === 1 ? `A localização está bloqueada. Permita no navegador, ou ${alternativa.charAt(0).toLowerCase() + alternativa.slice(1)}` : `Não consegui achar a localização. ${alternativa}`; },
     { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
 function digitarCoordenada() {
@@ -82,10 +85,11 @@ if (props.inicial) escolher(props.inicial.lat, props.inicial.lng);
 
     <fieldset>
       <legend>1. Onde fica</legend>
+      <p v-if="mapaSemGeo" class="alerta">⚠️ Este mapa não tem a localização (coordenadas), então não dá para marcar o ponto tocando nele. Cadastre sem marcar no mapa: use sua localização (GPS) ou digite a latitude e a longitude, e preencha o bairro e o quarteirão manualmente. Para voltar a marcar tocando no mapa, exporte o SVG de novo pelo Satélite ao vivo do editor.</p>
       <button type="button" class="principal" @click="usarGps">📍 Estou no quintal: usar minha localização</button>
       <p v-if="gps" class="dica">{{ gps }}</p>
-      <p v-if="!semMapa" class="dica">{{ loja.mapa ? 'Ou toque no mapa, no quintal do imóvel. O bairro, o quarteirão e a rua aparecem sozinhos.' : 'Sem mapa importado: use a localização ou cole a coordenada do Google Maps.' }}</p>
-      <MapaSvg v-if="loja.mapa && !semMapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
+      <p v-if="!semMapa && !mapaSemGeo" class="dica">{{ loja.mapa ? 'Ou toque no mapa, no quintal do imóvel. O bairro, o quarteirão e a rua aparecem sozinhos.' : 'Sem mapa importado: use a localização ou cole a coordenada do Google Maps.' }}</p>
+      <MapaSvg v-if="podeTocarNoMapa" modo="escolher" :marcador="d.lat !== null ? { lat: d.lat, lng: d.lng! } : null" altura="46vh" @escolher="escolher" />
       <div class="linha">
         <label>Latitude<input v-model="latTxt" inputmode="decimal" placeholder="-16.86" @change="digitarCoordenada" @paste="colarCoordenada"></label>
         <label>Longitude<input v-model="lngTxt" inputmode="decimal" placeholder="-43.00" @change="digitarCoordenada" @paste="colarCoordenada"></label>
