@@ -5,7 +5,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { RAIO_AREA_M, corDe, COR_SEM_DADO, type Grade } from '@ovitrampa/core';
-import { loja, ovosNoCiclo, cicloAtual } from '../dados/loja';
+import { loja, ovosNoCiclo, cicloAtual, ciclosComDados, seriesDasArmadilhas } from '../dados/loja';
 
 const props = withDefaults(defineProps<{
   modo?: 'ver' | 'escolher';
@@ -18,11 +18,28 @@ const props = withDefaults(defineProps<{
   /** Grade de distribuição (quadrados de 400 m). */
   grade?: Grade | null;
   /** Como pintar a grade: distribuição (falta/ok/excesso), índice (média de ovos) ou maior índice (pior armadilha do quadrado). */
-  modoGrade?: 'distribuicao' | 'indice' | 'maior';
+  modoGrade?: 'distribuicao' | 'indice' | 'maior' | 'persistencia';
 }>(), { grade: null, modoGrade: 'distribuicao', modo: 'ver', marcador: null, destaque: null, mostrarAreas: true, altura: '60vh', posicao: null });
 const emit = defineEmits<{ escolher: [lat: number, lng: number]; abrir: [id: string]; sugestao: [lat: number, lng: number] }>();
+/** Persistência: em quantos dos últimos 12 ciclos alguma armadilha do quadrado deu positivo. */
+const CORES_PERSISTENCIA = [{ ate: 0, cor: '#93c5fd', rotulo: 'nunca' }, { ate: 2, cor: '#facc15', rotulo: '1–2' }, { ate: 5, cor: '#fb923c', rotulo: '3–5' }, { ate: Infinity, cor: '#dc2626', rotulo: '6+' }];
+const persistencia = computed(() => {
+  if (!props.grade || props.modoGrade !== 'persistencia') return null;
+  const series = seriesDasArmadilhas(ciclosComDados(12));
+  return props.grade.quadrados.map((q) => {
+    if (!q.armadilhas.length) return null;
+    const exam = new Set<number>(), pos = new Set<number>();
+    for (const id of q.armadilhas) for (const p of series.get(id) ?? []) {
+      if (p.estado !== 'examinada') continue;
+      exam.add(p.ciclo); if ((p.ovos ?? 0) > 0) pos.add(p.ciclo);
+    }
+    if (!exam.size) return { cor: COR_SEM_DADO, valor: null as number | null, rotulo: 'sem dado' };
+    return { cor: CORES_PERSISTENCIA.find((f) => pos.size <= f.ate)!.cor, valor: pos.size, rotulo: `${pos.size}/${exam.size}` };
+  });
+});
 /** Cor de cada quadrado nos modos de índice: média ou maior número de ovos das armadilhas dele no ciclo. */
 const corQuadrado = computed(() => {
+  if (persistencia.value) return persistencia.value;
   if (!props.grade || props.modoGrade === 'distribuicao') return null;
   return props.grade.quadrados.map((q) => {
     if (!q.armadilhas.length) return null;
@@ -142,6 +159,7 @@ defineExpose({ enquadrar, centralizar });
                   :stroke="corQuadrado[i]?.cor ?? '#9ca3af'" :stroke-width="(corQuadrado[i] ? 2 : 1) * escala" :stroke-dasharray="corQuadrado[i] ? undefined : `${6 * escala} ${5 * escala}`" :opacity="corQuadrado[i] ? 1 : .5" pointer-events="none" />
             <rect v-else :x="q.x0" :y="q.y0" :width="q.x1 - q.x0" :height="q.y1 - q.y0" :fill="COR_Q[q.situacao]![0]" :stroke="COR_Q[q.situacao]![1]"
                   :stroke-width="(q.situacao === 'sem_quarteirao' ? 1 : 2) * escala" :stroke-dasharray="q.situacao === 'sem_quarteirao' ? `${6 * escala} ${5 * escala}` : undefined" :opacity="q.situacao === 'sem_quarteirao' ? .5 : 1" pointer-events="none" />
+            <text v-if="persistencia?.[i]" :x="q.x1 - 6 * escala" :y="q.y1 - 7 * escala" text-anchor="end" :font-size="16 * escala" font-weight="900" fill="#111827" stroke="#fff" :stroke-width="4 * escala" paint-order="stroke" pointer-events="none">{{ persistencia[i]!.rotulo }}</text>
             <text :x="q.x0 + 6 * escala" :y="q.y0 + 15 * escala" :font-size="13 * escala" font-weight="800" :fill="corQuadrado ? (corQuadrado[i]?.cor ?? '#6b7280') : COR_Q[q.situacao]![1]" stroke="#fff" :stroke-width="3 * escala" paint-order="stroke" pointer-events="none">{{ q.nome }}</text>
           </g>
           <g v-for="(q, i) in grade.quadrados" :key="'s' + i">

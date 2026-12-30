@@ -94,7 +94,7 @@ function alternarGrade() {
   }
 }
 const grade = computed(() => (verGrade.value && loja.mapa ? montarGrade(loja.mapa, loja.ovitrampas.filter((o) => o.ativa), loja.config.espacamentoM || ESPACAMENTO_M) : null));
-type ModoGrade = 'distribuicao' | 'indice' | 'maior';
+type ModoGrade = 'distribuicao' | 'indice' | 'maior' | 'persistencia';
 const modoGrade = ref<ModoGrade>((localStorage.getItem('ovitrampa-modo-grade') as ModoGrade) || 'distribuicao');
 function trocarModoGrade(m: ModoGrade) { modoGrade.value = m; try { localStorage.setItem('ovitrampa-modo-grade', m); } catch { /* sem armazenamento */ } }
 function sugestaoEscolhida(lat: number, lng: number) { painel.value = null; escolhendo.value = true; pontoEscolhido(lat, lng); }
@@ -158,13 +158,15 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       <p v-if="aviso || msgMapa" class="nota" role="status">{{ aviso || msgMapa }}</p>
       <div v-if="grade && !escolhendo && !painel" class="grade-chip">
         <div class="seg" role="radiogroup" aria-label="Como pintar a grade">
-          <button v-for="m in ([['distribuicao', 'Distribuição'], ['indice', 'Índice'], ['maior', 'Maior']] as const)" :key="m[0]" role="radio"
+          <button v-for="m in ([['distribuicao', 'Distrib.'], ['indice', 'Índice'], ['maior', 'Maior'], ['persistencia', 'Persist.']] as const)" :key="m[0]" role="radio"
                   :aria-checked="modoGrade === m[0]" :class="{ on: modoGrade === m[0] }" @click="trocarModoGrade(m[0])">{{ m[1] }}</button>
         </div>
         <span v-if="modoGrade === 'distribuicao'" class="gr-resumo"><b>{{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b> ·
           <i class="q-ok" />{{ grade.resumo.comArmadilha }}/{{ grade.resumo.precisam }}
           <template v-if="grade.resumo.faltando"> · <i class="q-falta" />faltam {{ grade.resumo.faltando }} (toque no ＋)</template>
           <template v-if="grade.resumo.comExcesso"> · <i class="q-excesso" />{{ grade.resumo.comExcesso }} a mais</template></span>
+        <span v-else-if="modoGrade === 'persistencia'" class="gr-resumo"><b>Ciclos positivos</b> (últimos 12):
+          <i class="pz" style="background:#93c5fd" />nunca <i class="pz" style="background:#facc15" />1–2 <i class="pz" style="background:#fb923c" />3–5 <i class="pz" style="background:#dc2626" />6+</span>
         <span v-else class="gr-resumo"><b>{{ loja.config.espacamentoM || ESPACAMENTO_M }} m</b> · {{ modoGrade === 'indice' ? 'média de ovos do quadrado' : 'armadilha com mais ovos' }}</span>
       </div>
 
