@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { corDe, variacao, COR_SEM_DADO, FAIXAS_PADRAO, ROTULO_SEM_DADO, resumirEspecies, TIPOS_IMOVEL, type TipoImovel, type TipoAlerta } from '@ovitrampa/core';
 import GraficoIndices from '../componentes/GraficoIndices.vue';
+import MiniGrafico from '../componentes/MiniGrafico.vue';
 import { armadilhasParaAgir, ciclosComDados, serieDeIndices, ovitrampa, nomeBairro as nomeDoBairro, loja, cicloAtual, cicloPorIndice, indicesDoCiclo, coletasAguardandoContagem, vencimentoDaPalheta, instalacaoAtual, amostrasDoCiclo, coletasNoCiclo, leiturasAguardandoIdentificacao, agenteAtual } from '../dados/loja';
 import { dataBR, fmtNum, hojeISO } from '../util';
 
@@ -51,7 +52,32 @@ function seta(atual: number | null, ant: number | null) {
   if (!v || v.absoluta === 0) return '';
   return v.absoluta > 0 ? `▲ ${fmtNum(Math.abs(v.absoluta))}` : `▼ ${fmtNum(Math.abs(v.absoluta))}`;
 }
-const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+// ---- ranking por bairro: ciclo escolhido, comparação com o anterior e IDV dos últimos 8 ciclos ----
+const JANELA = 8;
+// ciclo ainda sem nenhuma coleta examinada: o ranking usa o último ciclo com dados (até 8 para trás)
+const indiceRanking = computed(() => {
+  for (let k = 0; k < JANELA; k++) if (indicesDoCiclo(cicloPorIndice(indice.value - k)).geral.examinadas > 0) return indice.value - k;
+  return indice.value;
+});
+const cicloRanking = computed(() => cicloPorIndice(indiceRanking.value));
+const porBairroNaJanela = computed(() => Array.from({ length: JANELA }, (_, k) => indicesDoCiclo(cicloPorIndice(indiceRanking.value - (JANELA - 1 - k))).porBairro));
+const bairros = computed(() => {
+  const ant = porBairroNaJanela.value[JANELA - 2]!;
+  const alertasPorBairro = new Map<string, number>();
+  for (const a of alertas.value) { const b = nomeDoBairro(ovitrampa(a.ovitrampaId)?.bairroId ?? '') || 'Sem bairro'; alertasPorBairro.set(b, (alertasPorBairro.get(b) ?? 0) + 1); }
+  return [...porBairroNaJanela.value[JANELA - 1]!.entries()].map(([nome, i]) => ({
+    nome, i, ant: ant.get(nome) ?? null,
+    spark: porBairroNaJanela.value.map((m) => m.get(nome)?.idv ?? null),
+    alertas: ehAtual.value ? alertasPorBairro.get(nome) ?? 0 : 0,
+  })).sort((a, b) => (b.i.idv ?? -1) - (a.i.idv ?? -1) || (b.i.ipo ?? -1) - (a.i.ipo ?? -1) || a.nome.localeCompare(b.nome));
+});
+/** ▲ subiu (ruim) / ▼ desceu (bom) em relação ao ciclo anterior. */
+function tendencia(atual: number | null, anterior: number | null | undefined) {
+  const v = variacao(atual, anterior ?? null);
+  if (!v) return null;
+  if (Math.abs(v.absoluta) < 0.05) return { s: '=', c: 'igual' };
+  return v.absoluta > 0 ? { s: '▲', c: 'sobe' } : { s: '▼', c: 'desce' };
+}
 </script>
 
 <template>
@@ -119,15 +145,22 @@ const bairros = computed(() => [...ind.value.porBairro.entries()].sort((a, b) =>
     </div>
 
     <div class="cartao">
-      <h3>Por bairro</h3>
+      <h3>Bairros: onde está pior</h3>
+      <p class="dica">Do pior para o melhor pelo IDV do ciclo. As setas comparam com o ciclo anterior (▲ subiu, ▼ desceu); a linha embaixo do nome mostra o IDV dos últimos {{ JANELA }} ciclos.</p>
+      <p v-if="indiceRanking !== indice" class="aviso-ciclo">Este ciclo ainda não tem coletas contadas: mostrando o ciclo de {{ dataBR(cicloRanking.inicio).slice(0, 5) }} a {{ dataBR(cicloRanking.fim).slice(0, 5) }}.</p>
       <p v-if="!bairros.length" class="dica">Sem armadilhas instaladas neste ciclo.</p>
-      <div v-else class="rolagem"><table class="tabela">
-        <thead><tr><th>Bairro</th><th>IPO</th><th>IDO</th><th>IDV</th><th>Examinadas</th></tr></thead>
+      <div v-else class="rolagem"><table class="tabela ranking">
+        <thead><tr><th>#</th><th>Bairro</th><th>IDV</th><th>IPO</th><th>IDO</th></tr></thead>
         <tbody>
-          <tr v-for="[nome, i] in bairros" :key="nome">
-            <td><span class="bola" :style="{ background: corDe(i.idv) }" />{{ nome }}</td>
-            <td>{{ i.ipo === null ? 'sem dado' : fmtNum(i.ipo) + '%' }}</td><td>{{ fmtNum(i.ido) }}</td><td>{{ fmtNum(i.idv) }}</td>
-            <td>{{ i.examinadas }}<span v-if="i.pendentes" class="dica"> (+{{ i.pendentes }} pend.)</span></td>
+          <tr v-for="(b, n) in bairros" :key="b.nome">
+            <td class="pos">{{ n + 1 }}</td>
+            <td><span class="bola" :style="{ background: corDe(b.i.idv) }" />{{ b.nome }}
+              <small>{{ b.i.examinadas }} exam.<template v-if="b.i.semDado"> · {{ b.i.semDado }} s/ dado</template><template v-if="b.i.pendentes"> · {{ b.i.pendentes }} pend.</template></small>
+              <MiniGrafico :valores="b.spark" :largura="84" :altura="20" class="spark-bairro" :title="`IDV dos últimos ${JANELA} ciclos`" />
+              <small v-if="b.alertas" class="tem-alerta" :title="`${b.alertas} armadilha(s) em Onde agir`">⚠ {{ b.alertas }} alerta{{ b.alertas > 1 ? 's' : '' }}</small></td>
+            <td><b>{{ fmtNum(b.i.idv) }}</b> <em v-if="tendencia(b.i.idv, b.ant?.idv)" :class="tendencia(b.i.idv, b.ant?.idv)!.c">{{ tendencia(b.i.idv, b.ant?.idv)!.s }}</em></td>
+            <td>{{ b.i.ipo === null ? '—' : fmtNum(b.i.ipo, 0) + '%' }} <em v-if="tendencia(b.i.ipo, b.ant?.ipo)" :class="tendencia(b.i.ipo, b.ant?.ipo)!.c">{{ tendencia(b.i.ipo, b.ant?.ipo)!.s }}</em></td>
+            <td>{{ fmtNum(b.i.ido) }} <em v-if="tendencia(b.i.ido, b.ant?.ido)" :class="tendencia(b.i.ido, b.ant?.ido)!.c">{{ tendencia(b.i.ido, b.ant?.ido)!.s }}</em></td>
           </tr>
         </tbody>
       </table></div>
