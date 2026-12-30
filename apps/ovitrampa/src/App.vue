@@ -18,8 +18,9 @@ import Laboratorio from './telas/Laboratorio.vue';
 import Ajustes from './telas/Ajustes.vue';
 import Etiquetas from './telas/Etiquetas.vue';
 import Agenda from './telas/Agenda.vue';
+import Relatorio from './telas/Relatorio.vue';
 
-type Painel = 'ficha' | 'nova' | 'lista' | 'coleta' | 'laboratorio' | 'resumo' | 'ajustes' | 'etiquetas' | 'agenda';
+type Painel = 'ficha' | 'nova' | 'lista' | 'coleta' | 'laboratorio' | 'resumo' | 'ajustes' | 'etiquetas' | 'agenda' | 'relatorio';
 const painel = ref<Painel | null>(null);
 const alvo = ref<string | null>(null);      // armadilha aberta (ficha, coleta)
 const rapido = ref(false);                  // coleta rápida (abre direto a câmera)
@@ -27,7 +28,7 @@ const chave = ref(0);
 const menu = ref(false);
 const mapa = ref<InstanceType<typeof MapaSvg> | null>(null);
 
-const TITULOS: Record<Painel, string> = { ficha: 'Armadilha', nova: 'Nova armadilha', lista: 'Armadilhas', coleta: 'Coleta', laboratorio: 'Laboratório', resumo: 'Resumo do ciclo', ajustes: 'Equipe e ajustes', etiquetas: 'Etiquetas para imprimir', agenda: 'Próximas visitas' };
+const TITULOS: Record<Painel, string> = { ficha: 'Armadilha', nova: 'Nova armadilha', lista: 'Armadilhas', coleta: 'Coleta', laboratorio: 'Laboratório', resumo: 'Resumo do ciclo', ajustes: 'Equipe e ajustes', etiquetas: 'Etiquetas para imprimir', agenda: 'Próximas visitas', relatorio: 'Relatório do ciclo' };
 const titulo = computed(() => (painel.value === 'ficha' && alvo.value ? ovitrampa(alvo.value)?.codigo ?? 'Armadilha' : painel.value ? TITULOS[painel.value] : ''));
 
 function abrir(p: Painel | null, id: string | null = null, coletaRapida = false) {
@@ -197,6 +198,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
       <Inicio v-else-if="painel === 'resumo'" @ir="irDoResumo" @ver="verNoMapa" />
       <Ajustes v-else-if="painel === 'ajustes'" />
       <Etiquetas v-else-if="painel === 'etiquetas'" />
+      <Relatorio v-else-if="painel === 'relatorio'" />
       <Agenda v-else-if="painel === 'agenda'" @abrir="(id) => abrir('ficha', id)" />
     </Gaveta>
 
@@ -214,6 +216,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
           <button class="mrow" @click="abrir('lista')"><Ic n="lista" /><span>Armadilhas<small>{{ loja.ovitrampas.filter((o) => o.ativa).length }} ativas</small></span><Ic n="chev" /></button>
           <button class="mrow" @click="comecarNova"><Ic n="plus" /><span>Nova armadilha</span><Ic n="chev" /></button>
           <button class="mrow" @click="abrir('agenda')"><Ic n="coleta" /><span>Próximas visitas<small>agenda de cada armadilha</small></span><Ic n="chev" /></button>
+          <button class="mrow" @click="abrir('relatorio')"><Ic n="resumo" /><span>Relatório do ciclo<small>imprimir ou salvar em PDF</small></span><Ic n="chev" /></button>
           <button class="mrow" @click="abrir('etiquetas')"><Ic n="qr" /><span>Etiquetas<small>pote e palheta, com QR</small></span><Ic n="chev" /></button>
           <button class="mrow" @click="abrir('ajustes')"><Ic n="users" /><span>Equipe, ciclo e cópia de segurança</span><Ic n="chev" /></button>
           <button class="mrow" @click="entrada?.click(); menu = false"><Ic n="upload" /><span>{{ loja.mapa ? 'Trocar o mapa' : 'Importar mapa' }}<small>SVG do Editor cartográfico</small></span><Ic n="chev" /></button>
