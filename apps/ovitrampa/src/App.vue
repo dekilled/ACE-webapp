@@ -57,7 +57,10 @@ const escolhendo = ref(false);
 const novoPonto = ref<{ lat: number; lng: number } | null>(null);
 function comecarNova() {
   menu.value = false;
-  if (!loja.mapa) { novoPonto.value = null; abrir('nova'); return; }
+  // Sem mapa, ou com mapa sem coordenadas, tocar no desenho não vira lat/lng:
+  // abre direto o formulário manual (GPS ou latitude/longitude digitadas),
+  // em vez de deixar a pessoa presa numa faixa com "Concluir" sempre apagado.
+  if (!loja.mapa?.georreferencia) { novoPonto.value = null; abrir('nova'); return; }
   painel.value = null; escolhendo.value = true; novoPonto.value = null;
 }
 // o toque só posiciona o ponto (com o raio); tocar de novo move. O painel abre em "Concluir".
