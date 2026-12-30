@@ -46,6 +46,9 @@ const NAV = computed(() => [
 ]);
 const ativo = (id: Painel | null) => (id === null ? !painel.value || painel.value === 'ficha' || painel.value === 'nova' : painel.value === id);
 
+declare const __VERSAO__: string;
+const VERSAO = __VERSAO__;
+
 // ---- nova armadilha pelo mapa ----
 const escolhendo = ref(false);
 const novoPonto = ref<{ lat: number; lng: number } | null>(null);
@@ -209,6 +212,7 @@ function irDoResumo(a: string) { abrir(a === 'mapa' ? null : (a as Painel)); if 
           <button class="mrow" @click="abrir('ajustes')"><Ic n="users" /><span>Equipe, ciclo e cópia de segurança</span><Ic n="chev" /></button>
           <button class="mrow" @click="entrada?.click(); menu = false"><Ic n="upload" /><span>{{ loja.mapa ? 'Trocar o mapa' : 'Importar mapa' }}<small>SVG do Editor cartográfico</small></span><Ic n="chev" /></button>
         </div>
+        <p class="versao">Versão de {{ VERSAO }}</p>
       </div>
     </div>
   </template>
